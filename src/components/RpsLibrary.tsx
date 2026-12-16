@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
-import { Copy, Download, Eye, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { Copy, Database, Download, Eye, FileCode2, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import type { RpsDocument } from '../types/rps';
+import { downloadRpsDocx } from '../utils/exportDocx';
+import { downloadRpsMarkdown } from '../utils/exportMarkdown';
 
 interface RpsLibraryProps {
   documents: RpsDocument[];
@@ -98,6 +100,15 @@ export function RpsLibrary({
           >
             <FileText className="h-4 w-4 text-slate-500" />
             Lihat PDF Contoh Asli
+          </a>
+
+          <a
+            href="/api/db/backup"
+            download="rpsku-backup.sqlite"
+            className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <Database className="h-4 w-4 text-slate-500" />
+            Unduh SQLite
           </a>
 
           <input
@@ -289,6 +300,24 @@ export function RpsLibrary({
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                         >
                           <Copy className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void downloadRpsDocx(doc)}
+                          title="Simpan DOCX (.docx)"
+                          aria-label="Simpan DOCX"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <FileText className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => downloadRpsMarkdown(doc)}
+                          title="Simpan Markdown (.md)"
+                          aria-label="Simpan Markdown"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <FileCode2 className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"

@@ -1,6 +1,8 @@
-import { Fragment } from 'react';
-import { ArrowLeft, Pencil, Printer } from 'lucide-react';
+import { Fragment, useState } from 'react';
+import { ArrowLeft, FileCode2, FileText, Pencil, Printer } from 'lucide-react';
 import type { RpsDocument } from '../types/rps';
+import { downloadRpsDocx } from '../utils/exportDocx';
+import { downloadRpsMarkdown } from '../utils/exportMarkdown';
 
 interface RpsDocumentPreviewProps {
   doc: RpsDocument;
@@ -55,6 +57,17 @@ function KopSuratHeader({ doc }: { doc: RpsDocument }) {
 }
 
 export function RpsDocumentPreview({ doc, onBackToEdit, onPrint }: RpsDocumentPreviewProps) {
+  const [isExportingDocx, setIsExportingDocx] = useState(false);
+
+  const handleExportDocx = async () => {
+    setIsExportingDocx(true);
+    try {
+      await downloadRpsDocx(doc);
+    } finally {
+      setIsExportingDocx(false);
+    }
+  };
+
   return (
     <div className="bg-slate-100 min-h-screen py-6 px-4 print:bg-white print:p-0">
       {/* Toolbar (hidden on print) */}
@@ -63,29 +76,46 @@ export function RpsDocumentPreview({ doc, onBackToEdit, onPrint }: RpsDocumentPr
           <button
             type="button"
             onClick={onBackToEdit}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             Kembali ke Editor
           </button>
           <span className="text-xs text-slate-500">
-            Pratinjau dokumen cetak standar {doc.dokumen.kodeDokumen}
+            Pratinjau dokumen {doc.dokumen.kodeDokumen}
           </span>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onBackToEdit}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Pencil className="h-3.5 w-3.5" />
-            Sunting Data
+            Sunting
+          </button>
+          <button
+            type="button"
+            onClick={() => downloadRpsMarkdown(doc)}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <FileCode2 className="h-3.5 w-3.5" />
+            Simpan Markdown
+          </button>
+          <button
+            type="button"
+            disabled={isExportingDocx}
+            onClick={() => void handleExportDocx()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            {isExportingDocx ? 'Menyiapkan DOCX...' : 'Simpan DOCX'}
           </button>
           <button
             type="button"
             onClick={onPrint}
-            className="inline-flex items-center gap-1.5 rounded-md bg-red-800 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-900"
+            className="inline-flex items-center gap-1.5 rounded-md bg-red-800 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-red-900 whitespace-nowrap shrink-0"
           >
             <Printer className="h-3.5 w-3.5" />
             Cetak / Simpan PDF

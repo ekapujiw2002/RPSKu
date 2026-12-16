@@ -11,6 +11,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
+    "docx": "^9.17.0",
     "express": "^4.21.2",
     "lucide-react": "^0.475.0",
     "react": "^19.0.0",

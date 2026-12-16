@@ -26,30 +26,9 @@ export function App() {
         const res = await fetch('/api/rps');
         if (!res.ok) throw new Error('Failed to load RPS');
         const serverDocs = (await res.json()) as RpsDocument[];
-        const cachedRaw = localStorage.getItem(STORAGE_KEY);
-        let merged = serverDocs;
-
-        if (cachedRaw) {
-          try {
-            const cachedDocs = JSON.parse(cachedRaw) as RpsDocument[];
-            const byId = new Map<string, RpsDocument>();
-            for (const d of serverDocs) byId.set(d.id, d);
-            for (const d of cachedDocs) {
-              const existing = byId.get(d.id);
-              if (!existing || d.updatedAt > existing.updatedAt) {
-                byId.set(d.id, d);
-              }
-            }
-            merged = Array.from(byId.values()).sort((a, b) =>
-              b.updatedAt.localeCompare(a.updatedAt),
-            );
-          } catch {
-            // Ignore malformed local cache
-          }
-        }
 
         if (!cancelled) {
-          const finalDocs = merged.length > 0 ? merged : [SAMPLE_RPS_SISTEM_DIGITAL];
+          const finalDocs = serverDocs.length > 0 ? serverDocs : [SAMPLE_RPS_SISTEM_DIGITAL];
           setDocuments(finalDocs);
           setActiveId(finalDocs[0].id);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(finalDocs));
@@ -99,7 +78,7 @@ export function App() {
         setSaveState('unsaved');
       }
     } catch {
-      setSaveState('saved');
+      setSaveState('unsaved');
     }
   }, []);
 

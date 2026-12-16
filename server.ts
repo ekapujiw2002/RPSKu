@@ -1,18 +1,27 @@
 import express from 'express';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createServer as createViteServer } from 'vite';
-import { SAMPLE_RPS_SISTEM_DIGITAL } from './src/data/sampleRps';
+import {
+  createBackupSnapshot,
+  deleteRpsFromDb,
+  getDb,
+  getDbStats,
+  getRpsByIdFromDb,
+  listRpsFromDb,
+  saveRpsToDb,
+} from './src/db/sqlite';
 import type { RpsDocument } from './src/types/rps';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const rpsStore = new Map<string, RpsDocument>();
-rpsStore.set(SAMPLE_RPS_SISTEM_DIGITAL.id, structuredClone(SAMPLE_RPS_SISTEM_DIGITAL));
-
 async function startServer() {
+  // Initialize SQLite schema and seed sample RPS if empty
+  getDb();
+
   const app = express();
   const port = Number(process.env.PORT || 3000);
   const isProd = process.env.NODE_ENV === 'production';
@@ -20,22 +29,71 @@ async function startServer() {
   app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/health', (_req, res) => {
-    res.json({ status: 'ok', count: rpsStore.size });
+    try {
+      const stats = getDbStats();
+      return res.json({ status: 'ok', count: stats.rpsCount, database: stats });
+    } catch (err) {
+      console.error('Health check error:', err);
+      return res.status(500).json({ status: 'error', error: 'Database SQLite bermasalah' });
+    }
+  });
+
+  app.get('/api/db/info', (_req, res) => {
+    try {
+      return res.json(getDbStats());
+    } catch (err) {
+      console.error('DB info error:', err);
+      return res.status(500).json({ error: 'Gagal membaca informasi database SQLite' });
+    }
+  });
+
+  app.get('/api/db/backup', (_req, res) => {
+    const tmpFile = path.join(os.tmpdir(), `rpsku-backup-${Date.now()}.sqlite`);
+    try {
+      createBackupSnapshot(tmpFile);
+      res.setHeader('Content-Type', 'application/x-sqlite3');
+      res.setHeader('Content-Disposition', 'attachment; filename="rpsku-backup.sqlite"');
+      const stream = fs.createReadStream(tmpFile);
+      stream.on('close', () => {
+        if (fs.existsSync(tmpFile)) {
+          fs.unlink(tmpFile, () => {});
+        }
+      });
+      stream.on('error', () => {
+        if (fs.existsSync(tmpFile)) {
+          fs.unlink(tmpFile, () => {});
+        }
+      });
+      return stream.pipe(res);
+    } catch (err) {
+      if (fs.existsSync(tmpFile)) {
+        fs.unlinkSync(tmpFile);
+      }
+      console.error('DB backup error:', err);
+      return res.status(500).json({ error: 'Gagal membuat cadangan database SQLite' });
+    }
   });
 
   app.get('/api/rps', (_req, res) => {
-    const items = Array.from(rpsStore.values()).sort((a, b) =>
-      b.updatedAt.localeCompare(a.updatedAt),
-    );
-    res.json(items);
+    try {
+      return res.json(listRpsFromDb());
+    } catch (err) {
+      console.error('Failed to list RPS:', err);
+      return res.status(500).json({ error: 'Gagal mengambil daftar RPS dari SQLite' });
+    }
   });
 
   app.get('/api/rps/:id', (req, res) => {
-    const item = rpsStore.get(req.params.id);
-    if (!item) {
-      return res.status(404).json({ error: 'Dokumen RPS tidak ditemukan' });
+    try {
+      const item = getRpsByIdFromDb(req.params.id);
+      if (!item) {
+        return res.status(404).json({ error: 'Dokumen RPS tidak ditemukan' });
+      }
+      return res.json(item);
+    } catch (err) {
+      console.error('Failed to get RPS:', err);
+      return res.status(500).json({ error: 'Gagal mengambil dokumen RPS dari SQLite' });
     }
-    return res.json(item);
   });
 
   app.post('/api/rps', (req, res) => {
@@ -43,14 +101,19 @@ async function startServer() {
     if (!body || !body.identitas?.namaMataKuliah) {
       return res.status(400).json({ error: 'Data RPS tidak lengkap: nama mata kuliah wajib diisi' });
     }
-    const id = body.id && typeof body.id === 'string' ? body.id : `rps-${Date.now()}`;
-    const doc: RpsDocument = {
-      ...body,
-      id,
-      updatedAt: new Date().toISOString(),
-    };
-    rpsStore.set(id, doc);
-    return res.status(201).json(doc);
+    try {
+      const id = body.id && typeof body.id === 'string' ? body.id : `rps-${Date.now()}`;
+      const doc: RpsDocument = {
+        ...body,
+        id,
+        updatedAt: new Date().toISOString(),
+      };
+      const saved = saveRpsToDb(doc);
+      return res.status(201).json(saved);
+    } catch (err) {
+      console.error('Failed to create RPS:', err);
+      return res.status(500).json({ error: 'Gagal menyimpan dokumen RPS ke SQLite' });
+    }
   });
 
   app.put('/api/rps/:id', (req, res) => {
@@ -58,22 +121,31 @@ async function startServer() {
     if (!body || !body.identitas) {
       return res.status(400).json({ error: 'Payload RPS tidak valid' });
     }
-    const id = req.params.id;
-    const doc: RpsDocument = {
-      ...body,
-      id,
-      updatedAt: new Date().toISOString(),
-    };
-    rpsStore.set(id, doc);
-    return res.json(doc);
+    try {
+      const doc: RpsDocument = {
+        ...body,
+        id: req.params.id,
+        updatedAt: new Date().toISOString(),
+      };
+      const saved = saveRpsToDb(doc);
+      return res.json(saved);
+    } catch (err) {
+      console.error('Failed to update RPS:', err);
+      return res.status(500).json({ error: 'Gagal memperbarui dokumen RPS di SQLite' });
+    }
   });
 
   app.delete('/api/rps/:id', (req, res) => {
-    const existed = rpsStore.delete(req.params.id);
-    if (!existed) {
-      return res.status(404).json({ error: 'Dokumen RPS tidak ditemukan' });
+    try {
+      const existed = deleteRpsFromDb(req.params.id);
+      if (!existed) {
+        return res.status(404).json({ error: 'Dokumen RPS tidak ditemukan' });
+      }
+      return res.json({ deleted: true, id: req.params.id });
+    } catch (err) {
+      console.error('Failed to delete RPS:', err);
+      return res.status(500).json({ error: 'Gagal menghapus dokumen RPS dari SQLite' });
     }
-    return res.json({ deleted: true, id: req.params.id });
   });
 
   app.get('/api/sample-pdf', (_req, res) => {

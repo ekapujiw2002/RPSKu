@@ -1,2 +1,348 @@
 # RPSKu
-Program berbasis web via NodeJS untuk penyusunan RPS mata kuliah.
+
+**RPSKu** adalah aplikasi web full-stack berbasis Node.js, React, TypeScript, dan SQLite untuk menyusun, mengelola, memvalidasi, serta mengekspor dokumen **Rencana Pembelajaran Semester (RPS)** mata kuliah secara terstruktur sesuai standar akademik perguruan tinggi (mengacu pada format dokumen mutu `FM-UMDP-KUR-02.02`).
+
+Aplikasi ini mendukung alur penyusunan RPS dari awal hingga siap cetak/bagikan—mulai dari identitas mata kuliah, pemetaan **CPL → CPMK → Sub-CPMK**, tabel jadwal 30 pertemuan (termasuk UTS/UAS), **Satuan Acara Pengajaran (SAP)** luring & daring, rencana tugas, rubrik penilaian **R1–R8**, pengesahan & riwayat revisi, hingga ekspor ke **PDF (Cetak A4)**, **Microsoft Word (`.docx` Times New Roman 12pt)**, **Markdown (`.md`)**, **JSON**, dan cadangan database **SQLite (`.sqlite`)**.
+
+---
+
+## Fitur & Tampilan Antarmuka (UI)
+
+### 1. Daftar RPS & Manajemen Dokumen (`Daftar RPS`)
+![Daftar RPS](docs/screenshots/01-daftar-rps.png)
+
+Halaman utama pustaka dokumen RPS menyediakan:
+- **Pencarian & Filter Cepat**: Cari berdasarkan nama mata kuliah, kode MK, program studi, atau nama dosen koordinator, serta filter sifat pengambilan (*Semua*, *Wajib*, *Wajib Terbatas*, *Pilihan*).
+- **Indikator Kelengkapan Bobot**: Menampilkan jumlah sesi pertemuan dan total bobot penilaian tiap mata kuliah secara ringkas.
+- **Manajemen Dokumen & Ekspor Langsung**: Tombol aksi per baris untuk **Sunting**, **Pratinjau/Cetak**, **Duplikasi RPS**, **Ekspor DOCX**, **Ekspor Markdown**, **Ekspor JSON**, dan **Hapus RPS**.
+- **Utilitas Global**: Akses cepat ke **PDF Contoh Asli** (`/api/sample-pdf`), **Unduh SQLite** (`/api/db/backup`), **Impor JSON**, dan **Buat RPS Baru**.
+
+---
+
+### 2. Editor Terstruktur A–B: Identitas & Capaian Pembelajaran (`Editor RPS`)
+![Editor RPS Identitas dan CP](docs/screenshots/02-editor-rps.png)
+
+Ruang kerja penyuntingan RPS dengan navigasi 7 bagian di panel kiri dan ringkasan kelengkapan otomatis:
+- **Header & Rekaman Dokumen**: Pengisian kop institusi, kode dokumen, tanggal berlaku, dan nomor revisi.
+- **Identitas Mata Kuliah**: Pengaturan prodi, fakultas, SKS, prasyarat, semester, sifat pengambilan, ketersediaan, dan pendekatan pembelajaran.
+- **Pemetaan CPL, CPMK, & Sub-CPMK**: Pengelolaan daftar capaian pembelajaran yang saling terhubung hingga bahan kajian dan deskripsi singkat mata kuliah.
+- **Simpan Otomatis ke SQLite**: Perubahan tersinkron otomatis ke database SQLite melalui API dengan tombol simpan manual dan menu ekspor terpadu (**DOCX**, **Markdown**, **JSON**).
+
+---
+
+### 3. Editor Jadwal Kuliah, SAP, Tugas, & Rubrik (`Satuan Acara Pengajaran`)
+![Editor SAP](docs/screenshots/03-editor-sap.png)
+
+Bagian penyusunan operasional perkuliahan yang mencakup:
+- **H. Tabel Kuliah (30 Sesi)**: Pengaturan pertemuan reguler, UTS, dan UAS beserta pokok bahasan, tugas membaca, dan soal.
+- **I. Satuan Acara Pengajaran (SAP)**: Pengelompokan pokok bahasan dan pertemuan lengkap dengan Sub-CPMK, indikator, bentuk/kriteria penilaian, aktivitas **Luring (Offline)** & **Daring (Online)**, alokasi waktu, materi, rujukan pustaka, dan validasi **Total Bobot SAP 100%**.
+- **Rencana Tugas, Rubrik R1–R8, & Pengesahan**: Pengisian deskripsi tugas/kuis, pemetaan soft-skill, rubrik checklist/indikator/matriks, kolom tanda tangan pengesahan, serta tabel riwayat revisi.
+
+---
+
+### 4. Pratinjau Dokumen Resmi Siap Cetak A4 (`Pratinjau Dokumen`)
+![Pratinjau Dokumen A4](docs/screenshots/04-pratinjau-dokumen.png)
+
+Menampilkan pratinjau dokumen formal sesuai tata letak standar cetak A4:
+- **Tata Letak Resmi**: Kop surat institusi, tabel identitas mata kuliah, matriks CP, pustaka, kontrak/sanksi, jadwal perkuliahan, SAP, tugas, rubrik penilaian, hingga blok tanda tangan pengesahan.
+- **Multi-Format Ekspor**:
+  - **Cetak / Simpan PDF**: Memicu dialog cetak browser dengan stylesheet `@media print` khusus ukuran A4.
+  - **Simpan DOCX (`.docx`)**: Menghasilkan berkas Word dengan font bawaan **Times New Roman ukuran 12pt** dan tabel terformat rapi.
+  - **Simpan Markdown (`.md`)**: Menghasilkan dokumen Markdown terstruktur yang mudah dikelola di Git atau repositori dokumentasi.
+
+---
+
+### 5. Panduan Pengisian Resmi (`Panduan Pengisian`)
+![Panduan Pengisian RPS](docs/screenshots/05-panduan-pengisian.png)
+
+Halaman referensi berisi **16 poin panduan resmi** pengisian komponen formulir RPS (mulai dari sifat pengambilan, ketersediaan, CPL/CPMK/Sub-CPMK, hingga aturan penyusunan tugas dan rubrik) sebagai acuan langsung bagi tim dosen pengampu.
+
+---
+
+## Struktur Proyek
+
+```text
+rpsku/
+├── .env.example                          # Contoh konfigurasi variabel lingkungan (PORT, NODE_ENV, SQLITE_DB_PATH)
+├── .gitignore                            # Aturan pengabaian node_modules, dist, .env, dan file runtime SQLite
+├── LICENSE                               # Lisensi GPLv3
+├── README.md                             # Dokumentasi proyek
+├── index.html                            # Entry HTML untuk Vite + metadata halaman
+├── metadata.json                         # Metadata aplikasi (nama & deskripsi)
+├── package.json                          # Daftar dependensi & skrip npm (dev, build, start, lint)
+├── tsconfig.json                         # Konfigurasi TypeScript
+├── vite.config.ts                        # Konfigurasi Vite + plugin React & Tailwind CSS v4
+├── eslint.config.js                      # Konfigurasi ESLint
+├── rps-sample.pdf                        # Berkas PDF contoh asli RPS (Sistem Digital E1204)
+├── server.ts                             # Server Express (REST API, SQLite init, Vite dev middleware / static dist)
+├── data/
+│   └── rpsku.sqlite                      # Database SQLite runtime (otomatis dibuat saat startup)
+├── docs/
+│   └── screenshots/                      # Aset tangkapan layar UI untuk dokumentasi
+│       ├── 01-daftar-rps.png
+│       ├── 02-editor-rps.png
+│       ├── 03-editor-sap.png
+│       ├── 04-pratinjau-dokumen.png
+│       └── 05-panduan-pengisian.png
+└── src/
+    ├── main.tsx                          # Root mounting React
+    ├── index.css                         # Konfigurasi Tailwind CSS v4 & aturan cetak A4 (@media print)
+    ├── App.tsx                           # State utama aplikasi, sinkronisasi API ↔ SQLite, fallback localStorage
+    ├── types/
+    │   └── rps.ts                        # Definisi tipe TypeScript lengkap untuk RpsDocument
+    ├── data/
+    │   └── sampleRps.ts                  # Data bawaan (SAMPLE_RPS_SISTEM_DIGITAL), rubrik default R1–R8, & factory RPS kosong
+    ├── db/
+    │   └── sqlite.ts                     # Lapisan akses database SQLite (skema 16 tabel, CRUD transaksi, backup snapshot)
+    ├── utils/
+    │   ├── exportDocx.ts                 # Generator dokumen Word (.docx) dengan font default Times New Roman 12pt
+    │   └── exportMarkdown.ts             # Generator dokumen Markdown (.md)
+    └── components/
+        ├── RpsLibrary.tsx                # Halaman Daftar RPS, filter, impor JSON, & tombol unduh backup SQLite
+        ├── RpsEditor.tsx                 # Shell editor RPS 7-bagian, indikator status simpan, & menu ekspor
+        ├── RpsDocumentPreview.tsx        # Tampilan pratinjau dokumen cetak A4 + aksi DOCX/Markdown/PDF
+        ├── PanduanRps.tsx                # Halaman panduan pengisian 16 poin
+        └── editor/
+            ├── IdentitasCpSection.tsx            # Form bagian A–B (Kop, Identitas MK, CPL, CPMK, Sub-CPMK, Bahan Kajian)
+            ├── PengampuPustakaSection.tsx        # Form bagian C–G (Dosen Pengampu, Pustaka, Penilaian, Konsultasi, Sanksi)
+            ├── TabelKuliahSapSection.tsx         # Form bagian H–I (Tabel 30 Pertemuan & Grup SAP Luring/Daring)
+            └── TugasRubrikPengesahanSection.tsx  # Form Rencana Tugas, Rubrik R1–R8, Pengesahan, & Riwayat Revisi
+```
+
+---
+
+## Arsitektur Sistem
+
+RPSKu menggunakan arsitektur **Full-Stack Monolith** dalam satu proses Node.js, di mana Express bertindak sekaligus sebagai penyedia REST API dan server frontend (Vite middleware saat development, atau static file server `dist/` saat produksi):
+
+```text
++-------------------------------------------------------------------+
+|                        Browser (React 19 SPA)                     |
+|                                                                   |
+|  [RpsLibrary]   [RpsEditor]   [RpsDocumentPreview]   [Panduan]    |
+|       |              |                  |                         |
+|       |       Export Client-Side:       |                         |
+|       |       - DOCX (docx v9, TNR 12)  |                         |
+|       |       - Markdown (.md)          |                         |
+|       |       - JSON & Print A4 PDF     |                         |
+|       +--------------+------------------+                         |
+|                      | fetch('/api/*') + localStorage cache       |
++----------------------|--------------------------------------------+
+                       v
++-------------------------------------------------------------------+
+|                   Node.js 22 + Express Server                     |
+|                        (server.ts :3000)                          |
+|                                                                   |
+|  REST Endpoints:                                                  |
+|  - GET/POST/PUT/DELETE  /api/rps, /api/rps/:id                    |
+|  - GET                  /api/db/info, /api/db/backup, /api/health |
+|  - GET                  /api/sample-pdf                           |
+|  - Dev: Vite Middleware | Prod: express.static('dist')            |
++----------------------|--------------------------------------------+
+                       v
++-------------------------------------------------------------------+
+|                 SQLite Engine (node:sqlite)                       |
+|                   (src/db/sqlite.ts)                              |
+|                                                                   |
+|  - 16 Tabel Relasional (rps_documents + 15 tabel anak)            |
+|  - PRAGMA journal_mode = WAL & PRAGMA foreign_keys = ON           |
+|  - Transaksi atomik (BEGIN IMMEDIATE ... COMMIT / ROLLBACK)       |
+|  - Snapshot backup konsisten via VACUUM INTO                      |
++-------------------------------------------------------------------+
+                       |
+                       v
+              [ data/rpsku.sqlite ]
+```
+
+### Alur Kerja Data & Persistensi
+1. **Inisialisasi**: Saat server menyala, `getDb()` membuka berkas SQLite, mengaktifkan `WAL` dan `foreign_keys`, membuat 16 tabel jika belum ada, dan otomatis mengisi data contoh *Sistem Digital (`E1204`)* apabila tabel `rps_documents` masih kosong.
+2. **Sinkronisasi Klien–Server**: Aplikasi memuat daftar RPS dari `/api/rps` (SQLite sebagai sumber utama) dan menyimpannya ke `localStorage` (`rpsku_documents_v1`) sebagai cache cadangan apabila koneksi terputus. Setiap penyuntingan pada editor melakukan *auto-save* tertunda (*debounce* 650 ms) via `PUT /api/rps/:id`.
+3. **Ekspor Dokumen di Browser**: Pembuatan berkas `.docx`, `.md`, `.json`, dan pencetakan PDF A4 diproses langsung di browser tanpa membebani server, sementara cadangan `.sqlite` dibuat oleh server menggunakan `VACUUM INTO` agar menghasilkan satu berkas database yang utuh dan konsisten.
+
+---
+
+## Tech Stack
+
+| Lapisan | Teknologi | Versi | Peran |
+| :--- | :--- | :--- | :--- |
+| **Runtime** | Node.js | `>= 22.13` | Menjalankan server & menyediakan modul `node:sqlite` bawaan |
+| **Backend** | Express | `^4.21.2` | REST API, streaming PDF/backup SQLite, & hosting SPA |
+| **Database** | SQLite (`node:sqlite`) | Built-in | Penyimpanan relasional lokal berbasis berkas tanpa kompilasi addon C++ |
+| **Frontend** | React + React DOM | `^19.0.0` | Antarmuka SPA interaktif |
+| **Bahasa** | TypeScript | `^5.7.3` | Type safety penuh di sisi klien dan server |
+| **Styling** | Tailwind CSS (`@tailwindcss/vite`) | `^4.0.9` | Utility-first styling & aturan cetak `@media print` |
+| **Ekspor Word** | `docx` | `^9.17.0` | Generator berkas `.docx` native (Times New Roman 12pt) |
+| **Ikon** | `lucide-react` | `^0.475.0` | Set ikon UI konsisten |
+| **Bundler & Runner** | Vite + `tsx` | `^6.2.0` / `^4.19.3` | Build produksi frontend & eksekusi server TypeScript |
+| **Linter** | ESLint + `typescript-eslint` | `^9.21.0` | Pemeriksaan kualitas & konsistensi kode |
+
+---
+
+## Konfigurasi Database (SQLite)
+
+Aplikasi menggunakan SQLite bawaan Node.js (`DatabaseSync` dari `node:sqlite`) sehingga **tidak membutuhkan instalasi server database terpisah** maupun kompilasi native addon (`node-gyp`).
+
+### Variabel Lingkungan
+Konfigurasikan melalui file `.env` (salin dari `.env.example`):
+
+```env
+PORT=3000
+NODE_ENV=development
+SQLITE_DB_PATH=data/rpsku.sqlite
+```
+
+- `SQLITE_DB_PATH`: Lokasi berkas database SQLite (relatif terhadap root proyek atau path absolut). Secara default mengarah ke `data/rpsku.sqlite`.
+
+### Skema Tabel Relasional
+Database terdiri dari **16 tabel** dengan relasi *cascade delete* (`ON DELETE CASCADE`) dan kunci utama komposit `(rps_id, id)` untuk menjaga isolasi data antar dokumen:
+
+| Kategori | Nama Tabel | Isi Data |
+| :--- | :--- | :--- |
+| **Induk** | `rps_documents` | Metadata dokumen, institusi, rekaman, identitas MK, deskripsi singkat, pengesahan |
+| **Capaian** | `rps_cpl`, `rps_cpmk`, `rps_sub_cpmk`, `rps_bahan_kajian` | Pemetaan CPL-CPMK-Sub-CPMK dan daftar bahan kajian |
+| **Pengampu & Aturan** | `rps_dosen_anggota`, `rps_pustaka`, `rps_penilaian`, `rps_jadwal_konsultasi`, `rps_sanksi` | Anggota dosen, pustaka utama/pendukung, komponen bobot, jadwal konsultasi, sanksi |
+| **Perkuliahan** | `rps_tabel_kuliah` | Jadwal pertemuan 1–30 (kuliah, UTS, UAS) |
+| **SAP** | `rps_sap_groups`, `rps_sap_pertemuan` | Kelompok pokok bahasan dan rincian metode luring/daring per pertemuan |
+| **Evaluasi & Revisi** | `rps_rencana_tugas`, `rps_rubrik`, `rps_riwayat_revisi` | Daftar rencana tugas, rubrik penilaian R1–R8, dan riwayat revisi |
+
+### Endpoint Manajemen Database
+- `GET /api/health` — Cek status server serta ringkasan statistik SQLite.
+- `GET /api/db/info` — Menampilkan engine (`SQLite (node:sqlite)`), path berkas, ukuran byte, dan jumlah dokumen RPS.
+- `GET /api/db/backup` — Membuat snapshot bersih (`VACUUM INTO`) dan mengunduh berkas `rpsku-backup.sqlite`.
+
+---
+
+## Cara Build & Deploy
+
+### Prasyarat
+- **Node.js `v22.13.0` atau lebih baru** (wajib untuk dukungan `node:sqlite` dan definisi tipe `@types/node` v22).
+- **npm** (termasuk dalam instalasi Node.js).
+
+---
+
+### A. Mode Local (Pengembangan & Produksi Lokal)
+
+#### 1. Instalasi & Konfigurasi Awal
+```bash
+git clone <url-repositori-anda>
+cd rpsku
+npm install
+cp .env.example .env
+```
+
+#### 2. Menjalankan Mode Pengembangan (Local Development)
+Menjalankan Express backend sekaligus Vite dev middleware pada port `3000`:
+```bash
+npm run dev
+```
+Buka browser ke `http://localhost:3000`. Database `data/rpsku.sqlite` akan dibuat otomatis saat server dijalankan pertama kali.
+
+#### 3. Pemeriksaan Kode & Build Produksi Lokal
+Validasi tipe TypeScript, linting, dan kompilasi aset frontend ke folder `dist/`:
+```bash
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+#### 4. Menjalankan Hasil Build Produksi di Lokal
+```bash
+npm run start
+```
+Perintah di atas menjalankan `NODE_ENV=production tsx server.ts`, melayani aset statis dari `dist/` sekaligus seluruh API SQLite pada `http://localhost:3000`.
+
+---
+
+### B. Mode Remote Deployment
+
+Karena seluruh data disimpan di berkas `SQLITE_DB_PATH` (`data/rpsku.sqlite`), **pastikan lingkungan remote memiliki penyimpanan persisten (*persistent disk/volume*)** agar data RPS tidak hilang saat container atau server dimulai ulang.
+
+#### Opsi 1: Deploy ke VPS / Server Linux (Ubuntu/Debian + PM2 + Nginx)
+1. **Pasang Node.js 22 LTS** di server, lalu kloning proyek dan pasang dependensi:
+   ```bash
+   npm ci
+   npm run build
+   ```
+2. **Siapkan file `.env` produksi**:
+   ```env
+   PORT=3000
+   NODE_ENV=production
+   SQLITE_DB_PATH=/var/lib/rpsku/rpsku.sqlite
+   ```
+   *(Pastikan direktori `/var/lib/rpsku` dapat ditulisi oleh user aplikasi).*
+3. **Jalankan dengan PM2** agar tetap aktif di latar belakang:
+   ```bash
+   npm install -g pm2
+   pm2 start "npm run start" --name rpsku
+   pm2 save
+   pm2 startup
+   ```
+4. **Konfigurasi Reverse Proxy Nginx** (dengan HTTPS via Certbot):
+   ```nginx
+   server {
+       listen 80;
+       server_name rpsku.kampusanda.ac.id;
+
+       client_max_body_size 10M;
+
+       location / {
+           proxy_pass http://127.0.0.1:3000;
+           proxy_http_version 1.1;
+           proxy_set_header Host $host;
+           proxy_set_header X-Real-IP $remote_addr;
+           proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+           proxy_set_header X-Forwarded-Proto $scheme;
+       }
+   }
+   ```
+
+#### Opsi 2: Deploy dengan Docker (Container + Persistent Volume)
+Buat `Dockerfile` pada root proyek:
+
+```dockerfile
+FROM node:22-alpine
+
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+
+COPY . .
+RUN npm run build
+
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV SQLITE_DB_PATH=/app/data/rpsku.sqlite
+
+RUN mkdir -p /app/data
+VOLUME ["/app/data"]
+EXPOSE 3000
+
+CMD ["npm", "run", "start"]
+```
+
+Jalankan container dengan *named volume* agar database SQLite bertahan di luar siklus hidup container:
+```bash
+docker build -t rpsku:latest .
+docker run -d \
+  --name rpsku \
+  -p 3000:3000 \
+  -v rpsku_sqlite_data:/app/data \
+  --restart unless-stopped \
+  rpsku:latest
+```
+
+#### Opsi 3: Deploy ke PaaS (Railway / Render / Fly.io / Cloud Run)
+1. Atur **Build Command**: `npm install && npm run build`
+2. Atur **Start Command**: `npm run start`
+3. Tambahkan **Environment Variables**:
+   - `NODE_ENV=production`
+   - `PORT=3000` (atau biarkan platform menyuntikkan `PORT`; `server.ts` otomatis membaca `process.env.PORT`)
+   - `SQLITE_DB_PATH=/data/rpsku.sqlite`
+4. **Mount Persistent Disk / Volume** ke direktori `/data` (misalnya Render Persistent Disk, Fly Volume, Railway Volume, atau Cloud Storage FUSE/NFS). Tanpa volume persisten, platform *stateless* akan mengembalikan database ke kondisi awal setiap kali deploy ulang.
+5. Gunakan tombol **Unduh SQLite** di halaman utama secara berkala untuk menyimpan salinan cadangan luring.
+
+---
+
+## Lisensi
+
+Proyek ini dirilis di bawah lisensi **GNU General Public License v3.0** — lihat berkas [LICENSE](LICENSE) untuk detail lengkap.

@@ -1,19 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   CalendarDays,
   Check,
+  ChevronDown,
   ClipboardCheck,
   Download,
   Eye,
   FileCheck2,
+  FileCode2,
+  FileText,
   GraduationCap,
   Layers,
   ListChecks,
   Save,
 } from 'lucide-react';
 import type { RpsDocument } from '../types/rps';
+import { downloadRpsDocx } from '../utils/exportDocx';
+import { downloadRpsMarkdown } from '../utils/exportMarkdown';
 import { IdentitasCpSection } from './editor/IdentitasCpSection';
 import { PengampuPustakaSection } from './editor/PengampuPustakaSection';
 import { TabelKuliahSapSection } from './editor/TabelKuliahSapSection';
@@ -61,6 +66,19 @@ export function RpsEditor({
   onOpenPreview,
 }: RpsEditorProps) {
   const [activeSection, setActiveSection] = useState<EditorSectionKey>('identitas');
+  const [exportOpen, setExportOpen] = useState(false);
+  const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    function handleOutsideClick(e: MouseEvent) {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportOpen(false);
+      }
+    }
+    document.addEventListener('mousedown', handleOutsideClick);
+    return () => document.removeEventListener('mousedown', handleOutsideClick);
+  }, []);
 
   const totalPenilaian = doc.penilaian.reduce((s, p) => s + (Number(p.bobot) || 0), 0);
   const totalSap = doc.sapGroups.reduce(
@@ -77,6 +95,17 @@ export function RpsEditor({
     a.download = `rps-${slug}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    setExportOpen(false);
+  };
+
+  const handleDownloadDocx = async () => {
+    setIsExportingDocx(true);
+    try {
+      await downloadRpsDocx(doc);
+    } finally {
+      setIsExportingDocx(false);
+      setExportOpen(false);
+    }
   };
 
   return (
@@ -127,14 +156,51 @@ export function RpsEditor({
             Simpan
           </button>
 
-          <button
-            type="button"
-            onClick={handleDownloadJson}
-            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
-          >
-            <Download className="h-3.5 w-3.5" />
-            Ekspor JSON
-          </button>
+          <div ref={exportMenuRef} className="relative">
+            <button
+              type="button"
+              onClick={() => setExportOpen((v) => !v)}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Simpan / Ekspor
+              <ChevronDown className="h-3.5 w-3.5 text-slate-400" />
+            </button>
+
+            {exportOpen && (
+              <div className="absolute right-0 mt-1.5 w-52 rounded-lg border border-slate-200 bg-white py-1 shadow-md z-40">
+                <button
+                  type="button"
+                  disabled={isExportingDocx}
+                  onClick={() => void handleDownloadDocx()}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  <FileText className="h-3.5 w-3.5 text-slate-500" />
+                  <span>{isExportingDocx ? 'Menyiapkan DOCX...' : 'Simpan Word (.docx)'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    downloadRpsMarkdown(doc);
+                    setExportOpen(false);
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
+                >
+                  <FileCode2 className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Simpan Markdown (.md)</span>
+                </button>
+                <div className="my-1 border-t border-slate-100" />
+                <button
+                  type="button"
+                  onClick={handleDownloadJson}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
+                >
+                  <Download className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Ekspor Cadangan (.json)</span>
+                </button>
+              </div>
+            )}
+          </div>
 
           <button
             type="button"

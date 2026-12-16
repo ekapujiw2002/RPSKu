@@ -1,0 +1,5 @@
+{
+  "name": "RPSKu",
+  "description": "Program berbasis web via NodeJS untuk penyusunan Rencana Pembelajaran Semester (RPS) mata kuliah.",
+  "requestFramePermissions": []
+}

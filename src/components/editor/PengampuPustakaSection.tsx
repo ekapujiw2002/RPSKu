@@ -1,0 +1,468 @@
+import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
+import type { RpsDocument } from '../../types/rps';
+
+interface PengampuPustakaSectionProps {
+  doc: RpsDocument;
+  onChange: (next: RpsDocument) => void;
+}
+
+const inputCls =
+  'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15';
+const labelCls = 'block text-xs font-medium text-slate-700 mb-1';
+
+export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSectionProps) {
+  const totalBobotPenilaian = doc.penilaian.reduce((acc, p) => acc + (Number(p.bobot) || 0), 0);
+  const isBobotValid = Math.abs(totalBobotPenilaian - 100) < 0.01;
+
+  return (
+    <div className="space-y-10">
+      {/* C. Dosen Pengampu */}
+      <section className="space-y-4">
+        <div className="border-b border-slate-200 pb-3">
+          <h2 className="font-display text-lg font-semibold text-slate-900">C. Dosen Pengampu</h2>
+        </div>
+        <div>
+          <label className={labelCls}>Koordinator Mata Kuliah</label>
+          <input
+            type="text"
+            className={inputCls}
+            value={doc.dosenPengampu.koordinator}
+            onChange={(e) =>
+              onChange({
+                ...doc,
+                dosenPengampu: { ...doc.dosenPengampu, koordinator: e.target.value },
+              })
+            }
+          />
+        </div>
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <label className={labelCls}>Anggota Tim Pengampu</label>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...doc,
+                  dosenPengampu: {
+                    ...doc.dosenPengampu,
+                    anggota: [...doc.dosenPengampu.anggota, ''],
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Anggota
+            </button>
+          </div>
+          {doc.dosenPengampu.anggota.length === 0 && (
+            <p className="text-xs text-slate-500">Belum ada dosen anggota yang ditambahkan.</p>
+          )}
+          {doc.dosenPengampu.anggota.map((nama, idx) => (
+            <div key={idx} className="flex items-center gap-2">
+              <span className="font-mono-code text-xs text-slate-500 w-5">{idx + 1}.</span>
+              <input
+                type="text"
+                className={inputCls}
+                value={nama}
+                onChange={(e) => {
+                  const next = [...doc.dosenPengampu.anggota];
+                  next[idx] = e.target.value;
+                  onChange({
+                    ...doc,
+                    dosenPengampu: { ...doc.dosenPengampu, anggota: next },
+                  });
+                }}
+              />
+              <button
+                type="button"
+                aria-label="Hapus anggota"
+                onClick={() =>
+                  onChange({
+                    ...doc,
+                    dosenPengampu: {
+                      ...doc.dosenPengampu,
+                      anggota: doc.dosenPengampu.anggota.filter((_, i) => i !== idx),
+                    },
+                  })
+                }
+                className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* D. Pustaka */}
+      <section className="space-y-6">
+        <div className="border-b border-slate-200 pb-3">
+          <h2 className="font-display text-lg font-semibold text-slate-900">D. Pustaka</h2>
+          <p className="text-sm text-slate-500">
+            Kode rujukan BW (Buku Wajib/Utama) dan BP (Buku Pendukung) digunakan pada tabel SAP.
+          </p>
+        </div>
+
+        {/* Pustaka Utama */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-800">Pustaka Utama (BW)</h3>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...doc,
+                  pustaka: {
+                    ...doc.pustaka,
+                    utama: [
+                      ...doc.pustaka.utama,
+                      {
+                        id: `bw-${Date.now()}`,
+                        kode: `BW${doc.pustaka.utama.length + 1}`,
+                        referensi: '',
+                      },
+                    ],
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Pustaka Utama
+            </button>
+          </div>
+          {doc.pustaka.utama.map((item, idx) => (
+            <div key={item.id} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+              <div className="sm:col-span-2">
+                <input
+                  type="text"
+                  className={`${inputCls} font-mono-code`}
+                  value={item.kode}
+                  onChange={(e) => {
+                    const next = [...doc.pustaka.utama];
+                    next[idx] = { ...item, kode: e.target.value };
+                    onChange({ ...doc, pustaka: { ...doc.pustaka, utama: next } });
+                  }}
+                />
+              </div>
+              <div className="sm:col-span-9">
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="Nama Pengarang, Judul Buku, Penerbit, Tahun"
+                  value={item.referensi}
+                  onChange={(e) => {
+                    const next = [...doc.pustaka.utama];
+                    next[idx] = { ...item, referensi: e.target.value };
+                    onChange({ ...doc, pustaka: { ...doc.pustaka, utama: next } });
+                  }}
+                />
+              </div>
+              <div className="flex justify-end sm:col-span-1">
+                <button
+                  type="button"
+                  aria-label="Hapus pustaka utama"
+                  onClick={() =>
+                    onChange({
+                      ...doc,
+                      pustaka: {
+                        ...doc.pustaka,
+                        utama: doc.pustaka.utama.filter((x) => x.id !== item.id),
+                      },
+                    })
+                  }
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        {/* Pustaka Pendukung */}
+        <div className="space-y-3">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-800">Pustaka Pendukung (BP)</h3>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...doc,
+                  pustaka: {
+                    ...doc.pustaka,
+                    pendukung: [
+                      ...doc.pustaka.pendukung,
+                      {
+                        id: `bp-${Date.now()}`,
+                        kode: `BP${doc.pustaka.pendukung.length + 1}`,
+                        referensi: '',
+                      },
+                    ],
+                  },
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Pustaka Pendukung
+            </button>
+          </div>
+          {doc.pustaka.pendukung.map((item, idx) => (
+            <div key={item.id} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+              <div className="sm:col-span-2">
+                <input
+                  type="text"
+                  className={`${inputCls} font-mono-code`}
+                  value={item.kode}
+                  onChange={(e) => {
+                    const next = [...doc.pustaka.pendukung];
+                    next[idx] = { ...item, kode: e.target.value };
+                    onChange({ ...doc, pustaka: { ...doc.pustaka, pendukung: next } });
+                  }}
+                />
+              </div>
+              <div className="sm:col-span-9">
+                <input
+                  type="text"
+                  className={inputCls}
+                  placeholder="Referensi buku, jurnal, atau modul praktikum"
+                  value={item.referensi}
+                  onChange={(e) => {
+                    const next = [...doc.pustaka.pendukung];
+                    next[idx] = { ...item, referensi: e.target.value };
+                    onChange({ ...doc, pustaka: { ...doc.pustaka, pendukung: next } });
+                  }}
+                />
+              </div>
+              <div className="flex justify-end sm:col-span-1">
+                <button
+                  type="button"
+                  aria-label="Hapus pustaka pendukung"
+                  onClick={() =>
+                    onChange({
+                      ...doc,
+                      pustaka: {
+                        ...doc.pustaka,
+                        pendukung: doc.pustaka.pendukung.filter((x) => x.id !== item.id),
+                      },
+                    })
+                  }
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* E. Penilaian */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-3">
+          <div>
+            <h2 className="font-display text-lg font-semibold text-slate-900">E. Penilaian</h2>
+            <p className="text-sm text-slate-500">
+              Komposisi bobot penilaian akhir mata kuliah harus berjumlah tepat 100%.
+            </p>
+          </div>
+          <div className="flex items-center gap-4">
+            <span
+              className={`inline-flex items-center gap-1.5 text-sm font-medium font-mono-code ${
+                isBobotValid ? 'text-emerald-700' : 'text-amber-700'
+              }`}
+            >
+              {isBobotValid ? (
+                <CheckCircle2 className="h-4 w-4" />
+              ) : (
+                <AlertTriangle className="h-4 w-4" />
+              )}
+              Total: {totalBobotPenilaian}%
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...doc,
+                  penilaian: [
+                    ...doc.penilaian,
+                    { id: `pen-${Date.now()}`, komponen: 'Komponen Baru', bobot: 0 },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Komponen
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+          {doc.penilaian.map((item, idx) => (
+            <div
+              key={item.id}
+              className="rounded-lg border border-slate-200 bg-white p-3 space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <input
+                  type="text"
+                  className="w-full border-b border-transparent bg-transparent text-xs font-semibold text-slate-800 focus:border-red-700 focus:outline-none"
+                  value={item.komponen}
+                  onChange={(e) => {
+                    const next = [...doc.penilaian];
+                    next[idx] = { ...item, komponen: e.target.value };
+                    onChange({ ...doc, penilaian: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label="Hapus komponen penilaian"
+                  onClick={() =>
+                    onChange({
+                      ...doc,
+                      penilaian: doc.penilaian.filter((x) => x.id !== item.id),
+                    })
+                  }
+                  className="text-slate-400 hover:text-red-700"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  className={`${inputCls} font-mono-code text-right`}
+                  value={item.bobot}
+                  onChange={(e) => {
+                    const next = [...doc.penilaian];
+                    next[idx] = { ...item, bobot: Number(e.target.value) };
+                    onChange({ ...doc, penilaian: next });
+                  }}
+                />
+                <span className="font-mono-code text-sm text-slate-500">%</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* F. Jadwal Konsultasi & G. Sanksi */}
+      <section className="grid grid-cols-1 gap-8 lg:grid-cols-2">
+        <div className="space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h2 className="font-display text-base font-semibold text-slate-900">
+              F. Jadwal Konsultasi
+            </h2>
+            <button
+              type="button"
+              onClick={() =>
+                onChange({
+                  ...doc,
+                  jadwalKonsultasi: [
+                    ...doc.jadwalKonsultasi,
+                    { id: `jk-${Date.now()}`, hari: '', jam: '' },
+                  ],
+                })
+              }
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Jadwal
+            </button>
+          </div>
+          {doc.jadwalKonsultasi.map((jk, idx) => (
+            <div key={jk.id} className="grid grid-cols-12 gap-2">
+              <div className="col-span-5">
+                <input
+                  type="text"
+                  placeholder="Hari (mis. Senin - Sabtu)"
+                  className={inputCls}
+                  value={jk.hari}
+                  onChange={(e) => {
+                    const next = [...doc.jadwalKonsultasi];
+                    next[idx] = { ...jk, hari: e.target.value };
+                    onChange({ ...doc, jadwalKonsultasi: next });
+                  }}
+                />
+              </div>
+              <div className="col-span-6">
+                <input
+                  type="text"
+                  placeholder="Jam (mis. 10:00 - 15:00 WIB)"
+                  className={`${inputCls} font-mono-code`}
+                  value={jk.jam}
+                  onChange={(e) => {
+                    const next = [...doc.jadwalKonsultasi];
+                    next[idx] = { ...jk, jam: e.target.value };
+                    onChange({ ...doc, jadwalKonsultasi: next });
+                  }}
+                />
+              </div>
+              <div className="col-span-1 flex justify-end">
+                <button
+                  type="button"
+                  aria-label="Hapus jadwal"
+                  onClick={() =>
+                    onChange({
+                      ...doc,
+                      jadwalKonsultasi: doc.jadwalKonsultasi.filter((x) => x.id !== jk.id),
+                    })
+                  }
+                  className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="space-y-3">
+          <div className="flex items-center justify-between border-b border-slate-200 pb-2">
+            <h2 className="font-display text-base font-semibold text-slate-900">G. Sanksi</h2>
+            <button
+              type="button"
+              onClick={() => onChange({ ...doc, sanksi: [...doc.sanksi, ''] })}
+              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Tambah Sanksi
+            </button>
+          </div>
+          <div className="space-y-2">
+            {doc.sanksi.map((s, idx) => (
+              <div key={idx} className="flex items-start gap-2">
+                <span className="font-mono-code text-xs text-slate-500 pt-2.5 w-5">{idx + 1}.</span>
+                <textarea
+                  rows={2}
+                  className={inputCls}
+                  value={s}
+                  onChange={(e) => {
+                    const next = [...doc.sanksi];
+                    next[idx] = e.target.value;
+                    onChange({ ...doc, sanksi: next });
+                  }}
+                />
+                <button
+                  type="button"
+                  aria-label="Hapus sanksi"
+                  onClick={() =>
+                    onChange({ ...doc, sanksi: doc.sanksi.filter((_, i) => i !== idx) })
+                  }
+                  className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}

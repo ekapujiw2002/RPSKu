@@ -278,7 +278,7 @@ Database terdiri dari **16 tabel** dengan relasi *cascade delete* (`ON DELETE CA
 
 #### 1. Instalasi & Konfigurasi Awal
 ```bash
-git clone <url-repositori-anda>
+git clone https://github.com/ekapujiw2002/RPSKu
 cd rpsku
 npm install
 cp .env.example .env

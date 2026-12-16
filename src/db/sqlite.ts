@@ -18,28 +18,30 @@ import type {
   TabelKuliahRow,
 } from '../types/rps';
 
-const DEFAULT_DB_PATH = path.resolve(process.cwd(), process.env.SQLITE_DB_PATH || 'data/rpsku.sqlite');
-
 let dbInstance: DatabaseSync | null = null;
+let activeDbPath: string | null = null;
 
 export function getSqliteDbPath(): string {
-  return DEFAULT_DB_PATH;
+  if (activeDbPath) return activeDbPath;
+  return path.resolve(process.cwd(), process.env.SQLITE_DB_PATH || 'data/rpsku.sqlite');
 }
 
 export function getDb(): DatabaseSync {
   if (dbInstance) return dbInstance;
 
-  const dir = path.dirname(DEFAULT_DB_PATH);
+  const dbPath = getSqliteDbPath();
+  const dir = path.dirname(dbPath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
 
-  const db = new DatabaseSync(DEFAULT_DB_PATH);
+  const db = new DatabaseSync(dbPath);
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA journal_mode = WAL;');
 
   initSchema(db);
   dbInstance = db;
+  activeDbPath = dbPath;
 
   const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM rps_documents').get() as { cnt: number };
   if (countRow.cnt === 0) {
@@ -442,13 +444,15 @@ export function getRpsByIdFromDb(id: string): RpsDocument | null {
 
 export function saveRpsToDb(doc: RpsDocument): RpsDocument {
   const db = dbInstance ?? (() => {
-    const dir = path.dirname(DEFAULT_DB_PATH);
+    const dbPath = getSqliteDbPath();
+    const dir = path.dirname(dbPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    const instance = new DatabaseSync(DEFAULT_DB_PATH);
+    const instance = new DatabaseSync(dbPath);
     instance.exec('PRAGMA foreign_keys = ON;');
     instance.exec('PRAGMA journal_mode = WAL;');
     initSchema(instance);
     dbInstance = instance;
+    activeDbPath = dbPath;
     return instance;
   })();
 
@@ -744,12 +748,15 @@ export function getDbStats(): {
   rpsCount: number;
 } {
   const db = getDb();
+  const dbPath = getSqliteDbPath();
   db.exec('PRAGMA wal_checkpoint(TRUNCATE);');
   const countRow = db.prepare('SELECT COUNT(*) AS cnt FROM rps_documents').get() as { cnt: number };
-  const sizeBytes = fs.existsSync(DEFAULT_DB_PATH) ? fs.statSync(DEFAULT_DB_PATH).size : 0;
+  const sizeBytes = fs.existsSync(dbPath) ? fs.statSync(dbPath).size : 0;
+  const rel = path.relative(process.cwd(), dbPath);
+  const displayPath = rel && !rel.startsWith('..') && !path.isAbsolute(rel) ? rel : dbPath;
   return {
     engine: 'SQLite (node:sqlite)',
-    dbPath: path.relative(process.cwd(), DEFAULT_DB_PATH) || 'data/rpsku.sqlite',
+    dbPath: displayPath || 'data/rpsku.sqlite',
     sizeBytes,
     rpsCount: countRow.cnt,
   };

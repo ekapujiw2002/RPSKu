@@ -52,9 +52,10 @@ const THIN_BORDER: Partial<ExcelJS.Borders> = {
 
 function loadInstitutionLogo(): Buffer | null {
   const candidates = [
+    process.env.RPSKU_LOGO_PATH,
     path.resolve(process.cwd(), 'src/assets/umdp-logo.png'),
     path.resolve(process.cwd(), 'assets/umdp-logo.png'),
-  ];
+  ].filter((p): p is string => Boolean(p));
   for (const p of candidates) {
     if (fs.existsSync(p)) {
       return fs.readFileSync(p);

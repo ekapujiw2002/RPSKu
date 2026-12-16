@@ -96,13 +96,21 @@ rpsku/
 ├── README.md                             # Dokumentasi proyek
 ├── index.html                            # Entry HTML untuk Vite + metadata halaman
 ├── metadata.json                         # Metadata aplikasi (nama & deskripsi)
-├── package.json                          # Daftar dependensi & skrip npm (dev, build, start, lint)
-├── tsconfig.json                         # Konfigurasi TypeScript
+├── package.json                          # Daftar dependensi & skrip npm (dev, build, start, dist:win, lint)
+├── tsconfig.json                         # Konfigurasi TypeScript frontend & server web
+├── tsconfig.electron.json                # Konfigurasi TypeScript proses main & preload Electron
+├── electron-builder.yml                  # Konfigurasi paket Windows 10/11 64-bit (Portable .exe & Setup NSIS)
 ├── vite.config.ts                        # Konfigurasi Vite + plugin React & Tailwind CSS v4
 ├── eslint.config.js                      # Konfigurasi ESLint
 ├── rps-sample.pdf                        # Berkas PDF contoh asli RPS (Sistem Digital E1204)
 ├── sample-evaluasi-ketercapaian-rps.xlsx # Template acuan workbook Excel Evaluasi Ketercapaian (FM-UMDP-KUR-02.04)
-├── server.ts                             # Server Express (REST API, SQLite init, generator XLSX, Vite dev / static dist)
+├── server.ts                             # Entry server web Express (Vite dev middleware / static dist)
+├── build/
+│   ├── icon.png                          # Ikon aplikasi desktop (512x512 PNG)
+│   └── icon.ico                          # Ikon aplikasi Windows multi-resolusi (.ico)
+├── electron/
+│   ├── main.ts                           # Proses utama Electron (embedded Express + SQLite, menu, & window)
+│   └── preload.ts                        # Preload script aman via contextBridge
 ├── data/
 │   └── rpsku.sqlite                      # Database SQLite runtime (otomatis dibuat saat startup)
 ├── docs/
@@ -128,6 +136,8 @@ rpsku/
     │   └── sampleRps.ts                  # Data bawaan (SAMPLE_RPS_SISTEM_DIGITAL), rubrik default R1–R8, & factory RPS kosong
     ├── db/
     │   └── sqlite.ts                     # Lapisan akses database SQLite (skema 16 tabel, CRUD transaksi, backup snapshot)
+    ├── server/
+    │   └── createApp.ts                  # Factory Express REST API + static handler bersama mode Web & Electron
     ├── utils/
     │   ├── evaluasiData.ts               # Mesin kalkulasi evaluasi ketercapaian bersama klien & server (Tabel 1–5)
     │   ├── evaluasiXlsxServer.ts         # Pembentuk workbook ExcelJS (.xlsx) Evaluasi Ketercapaian di server
@@ -216,7 +226,8 @@ RPSKu menggunakan arsitektur **Full-Stack Monolith** dalam satu proses Node.js, 
 | **Ekspor Word** | `docx` | `^9.17.0` | Generator berkas `.docx` native (Times New Roman 12pt) |
 | **Ekspor Excel** | `exceljs` | `^4.4.0` | Generator workbook Evaluasi Ketercapaian CPL (`.xlsx`) terformat |
 | **Ikon** | `lucide-react` | `^0.475.0` | Set ikon UI konsisten |
-| **Bundler & Runner** | Vite + `tsx` | `^6.2.0` / `^4.19.3` | Build produksi frontend & eksekusi server TypeScript |
+| **Bundler & Runner** | Vite + `tsx` + `esbuild` | `^6.2.0` / `^4.19.3` / `^0.28.0` | Build frontend, runner server TS, & bundling main process Electron |
+| **Desktop Wrapper** | Electron + `electron-builder` | `^45.7.0` / `^26.18.0` | Aplikasi desktop standalone Windows 10/11 64-bit (Portable & Setup NSIS) |
 | **Linter** | ESLint + `typescript-eslint` | `^9.21.0` | Pemeriksaan kualitas & konsistensi kode |
 
 ---
@@ -296,7 +307,32 @@ Perintah di atas menjalankan `NODE_ENV=production tsx server.ts`, melayani aset 
 
 ---
 
-### B. Mode Remote Deployment
+### B. Build Aplikasi Desktop Standalone Windows 10/11 64-bit (Electron)
+
+Aplikasi dapat dikemas menjadi aplikasi desktop Windows 10/11 64-bit (`x64`) yang menjalankan Express + SQLite secara internal tanpa perlu Node.js terpasang di komputer pengguna:
+
+1. **Kompilasi sekaligus menghasilkan installer Setup + Portable `.exe`** (disarankan dijalankan langsung di Windows 10/11 64-bit):
+   ```bash
+   npm run dist:win
+   ```
+   Hasil berada di folder `release/`:
+   - `RPSKu-1.0.0-win-x64-portable.exe` — **1 file executable standalone** (portabel; database disimpan di `data/rpsku.sqlite` di sebelah `.exe` jika foldernya dapat ditulisi).
+   - `RPSKu-1.0.0-win-x64-setup.exe` — **Installer Windows (NSIS)** lengkap dengan pintasan Desktop & Start Menu (database otomatis disimpan di `%APPDATA%\RPSKu\rpsku.sqlite`).
+
+2. **Hanya membuat 1 file Portable `.exe`**:
+   ```bash
+   npm run dist:win:portable
+   ```
+
+3. **Build dari Linux/macOS menggunakan Docker Wine**:
+   ```bash
+   docker run --rm -v ${PWD}:/project electronuserland/builder:wine \
+     /bin/bash -c "npm ci && npm run dist:win"
+   ```
+
+---
+
+### C. Mode Remote Deployment
 
 Karena seluruh data disimpan di berkas `SQLITE_DB_PATH` (`data/rpsku.sqlite`), **pastikan lingkungan remote memiliki penyimpanan persisten (*persistent disk/volume*)** agar data RPS tidak hilang saat container atau server dimulai ulang.
 

@@ -1,0 +1,48 @@
+appId: com.rpsku.desktop
+productName: RPSKu
+copyright: Copyright © 2026 RPSKu Contributors
+
+directories:
+  output: release
+  buildResources: build
+
+asar: true
+npmRebuild: false
+nodeGypRebuild: false
+
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+  - "!node_modules/**/*"
+
+extraResources:
+  - from: rps-sample.pdf
+    to: rps-sample.pdf
+  - from: src/assets/umdp-logo.png
+    to: umdp-logo.png
+  - from: build/icon.png
+    to: icon.png
+
+win:
+  icon: build/icon.ico
+  verifyUpdateCodeSignature: false
+  target:
+    - target: portable
+      arch:
+        - x64
+    - target: nsis
+      arch:
+        - x64
+
+portable:
+  artifactName: ${productName}-${version}-win-x64-portable.${ext}
+
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: RPSKu
+  artifactName: ${productName}-${version}-win-x64-setup.${ext}

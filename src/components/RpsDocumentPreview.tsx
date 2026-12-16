@@ -1,12 +1,14 @@
 import { Fragment, useState } from 'react';
-import { ArrowLeft, FileCode2, FileText, Pencil, Printer } from 'lucide-react';
+import { ArrowLeft, BarChart3, FileCode2, FileSpreadsheet, FileText, Pencil, Printer } from 'lucide-react';
 import type { RpsDocument } from '../types/rps';
 import { downloadRpsDocx } from '../utils/exportDocx';
+import { downloadEvaluasiXlsx } from '../utils/exportEvaluasiXlsx';
 import { downloadRpsMarkdown } from '../utils/exportMarkdown';
 
 interface RpsDocumentPreviewProps {
   doc: RpsDocument;
   onBackToEdit: () => void;
+  onOpenEvaluasi: () => void;
   onPrint: () => void;
 }
 
@@ -56,8 +58,9 @@ function KopSuratHeader({ doc }: { doc: RpsDocument }) {
   );
 }
 
-export function RpsDocumentPreview({ doc, onBackToEdit, onPrint }: RpsDocumentPreviewProps) {
+export function RpsDocumentPreview({ doc, onBackToEdit, onOpenEvaluasi, onPrint }: RpsDocumentPreviewProps) {
   const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const [isExportingXlsx, setIsExportingXlsx] = useState(false);
 
   const handleExportDocx = async () => {
     setIsExportingDocx(true);
@@ -65,6 +68,15 @@ export function RpsDocumentPreview({ doc, onBackToEdit, onPrint }: RpsDocumentPr
       await downloadRpsDocx(doc);
     } finally {
       setIsExportingDocx(false);
+    }
+  };
+
+  const handleExportXlsx = async () => {
+    setIsExportingXlsx(true);
+    try {
+      await downloadEvaluasiXlsx(doc);
+    } finally {
+      setIsExportingXlsx(false);
     }
   };
 
@@ -111,6 +123,23 @@ export function RpsDocumentPreview({ doc, onBackToEdit, onPrint }: RpsDocumentPr
           >
             <FileText className="h-3.5 w-3.5" />
             {isExportingDocx ? 'Menyiapkan DOCX...' : 'Simpan DOCX'}
+          </button>
+          <button
+            type="button"
+            onClick={onOpenEvaluasi}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <BarChart3 className="h-3.5 w-3.5" />
+            Pratinjau Evaluasi
+          </button>
+          <button
+            type="button"
+            disabled={isExportingXlsx}
+            onClick={() => void handleExportXlsx()}
+            className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-60 whitespace-nowrap shrink-0"
+          >
+            <FileSpreadsheet className="h-3.5 w-3.5" />
+            {isExportingXlsx ? 'Menyiapkan XLSX...' : 'Evaluasi (.xlsx)'}
           </button>
           <button
             type="button"

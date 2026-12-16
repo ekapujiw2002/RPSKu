@@ -13,6 +13,7 @@ import {
   listRpsFromDb,
   saveRpsToDb,
 } from './src/db/sqlite';
+import { buildEvaluasiKetercapaianXlsxBuffer } from './src/utils/evaluasiXlsxServer';
 import type { RpsDocument } from './src/types/rps';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -145,6 +146,56 @@ async function startServer() {
     } catch (err) {
       console.error('Failed to delete RPS:', err);
       return res.status(500).json({ error: 'Gagal menghapus dokumen RPS dari SQLite' });
+    }
+  });
+
+  app.post('/api/rps/evaluasi-xlsx', async (req, res) => {
+    const body = req.body as RpsDocument | undefined;
+    if (!body || !body.identitas) {
+      return res.status(400).json({ error: 'Payload RPS tidak valid' });
+    }
+    try {
+      const buf = await buildEvaluasiKetercapaianXlsxBuffer(body);
+      const slug = (body.identitas.kodeMataKuliah || 'rps')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-');
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="evaluasi-ketercapaian-${slug}.xlsx"`,
+      );
+      return res.send(buf);
+    } catch (err) {
+      console.error('Failed to generate evaluasi xlsx:', err);
+      return res.status(500).json({ error: 'Gagal membuat file evaluasi ketercapaian XLSX' });
+    }
+  });
+
+  app.get('/api/rps/:id/evaluasi-xlsx', async (req, res) => {
+    try {
+      const doc = getRpsByIdFromDb(req.params.id);
+      if (!doc) {
+        return res.status(404).json({ error: 'Dokumen RPS tidak ditemukan' });
+      }
+      const buf = await buildEvaluasiKetercapaianXlsxBuffer(doc);
+      const slug = (doc.identitas.kodeMataKuliah || 'rps')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-');
+      res.setHeader(
+        'Content-Type',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      );
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="evaluasi-ketercapaian-${slug}.xlsx"`,
+      );
+      return res.send(buf);
+    } catch (err) {
+      console.error('Failed to generate evaluasi xlsx by id:', err);
+      return res.status(500).json({ error: 'Gagal membuat file evaluasi ketercapaian XLSX' });
     }
   });
 

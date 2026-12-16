@@ -5,9 +5,10 @@ import type { RpsDocument } from './types/rps';
 import { RpsLibrary } from './components/RpsLibrary';
 import { RpsEditor } from './components/RpsEditor';
 import { RpsDocumentPreview } from './components/RpsDocumentPreview';
+import { EvaluasiPreview } from './components/EvaluasiPreview';
 import { PanduanRps } from './components/PanduanRps';
 
-type ActiveView = 'library' | 'editor' | 'preview' | 'guide';
+type ActiveView = 'library' | 'editor' | 'preview' | 'evaluasi' | 'guide';
 
 const STORAGE_KEY = 'rpsku_documents_v1';
 
@@ -208,6 +209,7 @@ export function App() {
                 ['library', 'Daftar RPS'],
                 ['editor', 'Editor RPS'],
                 ['preview', 'Pratinjau Dokumen'],
+                ['evaluasi', 'Evaluasi CPL'],
                 ['guide', 'Panduan Pengisian'],
               ] as const
             ).map(([key, label]) => (
@@ -253,6 +255,10 @@ export function App() {
             setActiveId(id);
             setView('preview');
           }}
+          onSelectEvaluasi={(id) => {
+            setActiveId(id);
+            setView('evaluasi');
+          }}
           onCreateBlank={() => void handleCreateBlank()}
           onDuplicate={(doc) => void handleDuplicate(doc)}
           onDelete={(id) => void handleDelete(id)}
@@ -268,6 +274,7 @@ export function App() {
           onSaveNow={() => void persistToServer(activeDoc)}
           onBackToLibrary={() => setView('library')}
           onOpenPreview={() => setView('preview')}
+          onOpenEvaluasi={() => setView('evaluasi')}
         />
       )}
 
@@ -275,7 +282,16 @@ export function App() {
         <RpsDocumentPreview
           doc={activeDoc}
           onBackToEdit={() => setView('editor')}
+          onOpenEvaluasi={() => setView('evaluasi')}
           onPrint={handlePrint}
+        />
+      )}
+
+      {view === 'evaluasi' && (
+        <EvaluasiPreview
+          doc={activeDoc}
+          onBackToEdit={() => setView('editor')}
+          onOpenDocumentPreview={() => setView('preview')}
         />
       )}
 

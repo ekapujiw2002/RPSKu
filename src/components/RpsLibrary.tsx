@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
-import { Copy, Database, Download, Eye, FileCode2, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { BarChart3, Copy, Database, Download, Eye, FileCode2, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import type { RpsDocument } from '../types/rps';
 import { downloadRpsDocx } from '../utils/exportDocx';
+import { downloadEvaluasiXlsx } from '../utils/exportEvaluasiXlsx';
 import { downloadRpsMarkdown } from '../utils/exportMarkdown';
 
 interface RpsLibraryProps {
@@ -9,6 +10,7 @@ interface RpsLibraryProps {
   isLoading: boolean;
   onSelectEdit: (id: string) => void;
   onSelectPreview: (id: string) => void;
+  onSelectEvaluasi: (id: string) => void;
   onCreateBlank: () => void;
   onDuplicate: (doc: RpsDocument) => void;
   onDelete: (id: string) => void;
@@ -20,6 +22,7 @@ export function RpsLibrary({
   isLoading,
   onSelectEdit,
   onSelectPreview,
+  onSelectEvaluasi,
   onCreateBlank,
   onDuplicate,
   onDelete,
@@ -294,6 +297,15 @@ export function RpsLibrary({
                         </button>
                         <button
                           type="button"
+                          onClick={() => onSelectEvaluasi(doc.id)}
+                          title="Pratinjau Evaluasi Ketercapaian"
+                          className="inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-100 whitespace-nowrap shrink-0"
+                        >
+                          <BarChart3 className="h-3.5 w-3.5" />
+                          Evaluasi
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => onDuplicate(doc)}
                           title="Duplikasi RPS"
                           aria-label="Duplikasi RPS"
@@ -318,6 +330,15 @@ export function RpsLibrary({
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
                         >
                           <FileCode2 className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void downloadEvaluasiXlsx(doc)}
+                          title="Ekspor Evaluasi Ketercapaian (.xlsx)"
+                          aria-label="Ekspor Evaluasi Ketercapaian XLSX"
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                        >
+                          <FileSpreadsheet className="h-3.5 w-3.5" />
                         </button>
                         <button
                           type="button"

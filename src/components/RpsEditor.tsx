@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  BarChart3,
   BookOpen,
   CalendarDays,
   Check,
@@ -10,6 +11,7 @@ import {
   Eye,
   FileCheck2,
   FileCode2,
+  FileSpreadsheet,
   FileText,
   GraduationCap,
   Layers,
@@ -18,6 +20,7 @@ import {
 } from 'lucide-react';
 import type { RpsDocument } from '../types/rps';
 import { downloadRpsDocx } from '../utils/exportDocx';
+import { downloadEvaluasiXlsx } from '../utils/exportEvaluasiXlsx';
 import { downloadRpsMarkdown } from '../utils/exportMarkdown';
 import { IdentitasCpSection } from './editor/IdentitasCpSection';
 import { PengampuPustakaSection } from './editor/PengampuPustakaSection';
@@ -40,6 +43,7 @@ interface RpsEditorProps {
   onSaveNow: () => void;
   onBackToLibrary: () => void;
   onOpenPreview: () => void;
+  onOpenEvaluasi: () => void;
 }
 
 const SECTIONS: {
@@ -64,10 +68,12 @@ export function RpsEditor({
   onSaveNow,
   onBackToLibrary,
   onOpenPreview,
+  onOpenEvaluasi,
 }: RpsEditorProps) {
   const [activeSection, setActiveSection] = useState<EditorSectionKey>('identitas');
   const [exportOpen, setExportOpen] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
+  const [isExportingXlsx, setIsExportingXlsx] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -104,6 +110,16 @@ export function RpsEditor({
       await downloadRpsDocx(doc);
     } finally {
       setIsExportingDocx(false);
+      setExportOpen(false);
+    }
+  };
+
+  const handleDownloadEvaluasiXlsx = async () => {
+    setIsExportingXlsx(true);
+    try {
+      await downloadEvaluasiXlsx(doc);
+    } finally {
+      setIsExportingXlsx(false);
       setExportOpen(false);
     }
   };
@@ -168,7 +184,7 @@ export function RpsEditor({
             </button>
 
             {exportOpen && (
-              <div className="absolute right-0 mt-1.5 w-52 rounded-lg border border-slate-200 bg-white py-1 shadow-md z-40">
+              <div className="absolute right-0 mt-1.5 w-60 rounded-lg border border-slate-200 bg-white py-1 shadow-md z-40">
                 <button
                   type="button"
                   disabled={isExportingDocx}
@@ -188,6 +204,26 @@ export function RpsEditor({
                 >
                   <FileCode2 className="h-3.5 w-3.5 text-slate-500" />
                   <span>Simpan Markdown (.md)</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExportOpen(false);
+                    onOpenEvaluasi();
+                  }}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
+                >
+                  <BarChart3 className="h-3.5 w-3.5 text-slate-500" />
+                  <span>Pratinjau Evaluasi CPL</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isExportingXlsx}
+                  onClick={() => void handleDownloadEvaluasiXlsx()}
+                  className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50 disabled:opacity-60"
+                >
+                  <FileSpreadsheet className="h-3.5 w-3.5 text-slate-500" />
+                  <span>{isExportingXlsx ? 'Menyiapkan XLSX...' : 'Evaluasi Ketercapaian (.xlsx)'}</span>
                 </button>
                 <div className="my-1 border-t border-slate-100" />
                 <button

@@ -1,5 +1,6 @@
 import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import type { RpsDocument } from '../../types/rps';
+import { NumberSelect, SelectWithFallback, TimeRangeInput } from './FieldControls';
 
 interface PengampuPustakaSectionProps {
   doc: RpsDocument;
@@ -9,6 +10,29 @@ interface PengampuPustakaSectionProps {
 const inputCls =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15';
 const labelCls = 'block text-xs font-medium text-slate-700 mb-1';
+
+const PERCENT_OPTIONS = Array.from({ length: 101 }, (_, i) => i);
+const HARI_OPTIONS = [
+  { value: 'Senin - Sabtu', label: 'Senin - Sabtu' },
+  { value: 'Senin - Jumat', label: 'Senin - Jumat' },
+  { value: 'Senin', label: 'Senin' },
+  { value: 'Selasa', label: 'Selasa' },
+  { value: 'Rabu', label: 'Rabu' },
+  { value: 'Kamis', label: 'Kamis' },
+  { value: 'Jumat', label: 'Jumat' },
+  { value: 'Sabtu', label: 'Sabtu' },
+  { value: 'Sesuai Perjanjian', label: 'Sesuai Perjanjian' },
+];
+const KOMPONEN_SUGGESTIONS = [
+  'Kuis',
+  'Soft Skill',
+  'Tugas',
+  'UTS',
+  'UAS',
+  'Praktikum',
+  'Partisipasi',
+  'Proyek',
+];
 
 export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSectionProps) {
   const totalBobotPenilaian = doc.penilaian.reduce((acc, p) => acc + (Number(p.bobot) || 0), 0);
@@ -309,6 +333,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
               <div className="flex items-center justify-between gap-2">
                 <input
                   type="text"
+                  list="komponen-penilaian-options"
                   className="w-full border-b border-transparent bg-transparent text-xs font-semibold text-slate-800 focus:border-red-700 focus:outline-none"
                   value={item.komponen}
                   onChange={(e) => {
@@ -332,23 +357,27 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
                 </button>
               </div>
               <div className="flex items-center gap-2">
-                <input
-                  type="number"
-                  min={0}
-                  max={100}
-                  className={`${inputCls} font-mono-code text-right`}
+                <NumberSelect
+                  ariaLabel={`Bobot ${item.komponen}`}
                   value={item.bobot}
-                  onChange={(e) => {
+                  options={PERCENT_OPTIONS}
+                  suffix="%"
+                  className={`${inputCls} text-right`}
+                  onChange={(val) => {
                     const next = [...doc.penilaian];
-                    next[idx] = { ...item, bobot: Number(e.target.value) };
+                    next[idx] = { ...item, bobot: val };
                     onChange({ ...doc, penilaian: next });
                   }}
                 />
-                <span className="font-mono-code text-sm text-slate-500">%</span>
               </div>
             </div>
           ))}
         </div>
+        <datalist id="komponen-penilaian-options">
+          {KOMPONEN_SUGGESTIONS.map((opt) => (
+            <option key={opt} value={opt} />
+          ))}
+        </datalist>
       </section>
 
       {/* F. Jadwal Konsultasi & G. Sanksi */}
@@ -365,7 +394,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
                   ...doc,
                   jadwalKonsultasi: [
                     ...doc.jadwalKonsultasi,
-                    { id: `jk-${Date.now()}`, hari: '', jam: '' },
+                    { id: `jk-${Date.now()}`, hari: 'Senin - Jumat', jam: '10:00 - 15:00 WIB' },
                   ],
                 })
               }
@@ -376,29 +405,27 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
             </button>
           </div>
           {doc.jadwalKonsultasi.map((jk, idx) => (
-            <div key={jk.id} className="grid grid-cols-12 gap-2">
+            <div key={jk.id} className="grid grid-cols-12 items-start gap-2">
               <div className="col-span-5">
-                <input
-                  type="text"
-                  placeholder="Hari (mis. Senin - Sabtu)"
+                <SelectWithFallback
+                  ariaLabel="Hari Konsultasi"
                   className={inputCls}
+                  placeholder="-- Pilih Hari --"
                   value={jk.hari}
-                  onChange={(e) => {
+                  options={HARI_OPTIONS}
+                  onChange={(val) => {
                     const next = [...doc.jadwalKonsultasi];
-                    next[idx] = { ...jk, hari: e.target.value };
+                    next[idx] = { ...jk, hari: val };
                     onChange({ ...doc, jadwalKonsultasi: next });
                   }}
                 />
               </div>
               <div className="col-span-6">
-                <input
-                  type="text"
-                  placeholder="Jam (mis. 10:00 - 15:00 WIB)"
-                  className={`${inputCls} font-mono-code`}
+                <TimeRangeInput
                   value={jk.jam}
-                  onChange={(e) => {
+                  onChange={(val) => {
                     const next = [...doc.jadwalKonsultasi];
-                    next[idx] = { ...jk, jam: e.target.value };
+                    next[idx] = { ...jk, jam: val };
                     onChange({ ...doc, jadwalKonsultasi: next });
                   }}
                 />

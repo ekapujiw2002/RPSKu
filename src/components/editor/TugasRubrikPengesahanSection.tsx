@@ -1,5 +1,13 @@
 import { Plus, Trash2 } from 'lucide-react';
-import type { RencanaTugasItem, RpsDocument } from '../../types/rps';
+import type { RencanaTugasItem, RpsDocument, TugasPemetaanRow } from '../../types/rps';
+import {
+  getTodayIndonesianDate,
+  IndonesianDateInput,
+  NumberSelect,
+  PertemuanTugasInput,
+  SelectWithFallback,
+  StringNumberSelect,
+} from './FieldControls';
 
 interface TugasRubrikPengesahanProps {
   doc: RpsDocument;
@@ -11,13 +19,55 @@ const inputCls =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15';
 const labelCls = 'block text-xs font-medium text-slate-700 mb-1';
 
+const REVISI_NUMBERS = Array.from({ length: 21 }, (_, i) => i);
+const BOBOT_TUGAS_OPTIONS = [
+  0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75, 2, 2.25, 2.5, 2.75, 3, 3.25, 3.5, 3.75, 4, 4.25, 4.5,
+  4.75, 5, 5.5, 6, 6.5, 7, 7.5, 8, 8.5, 9, 9.5, 10,
+  ...Array.from({ length: 90 }, (_, i) => i + 11),
+];
+
+const KRITERIA_RUBRIK_PRESETS = [
+  { value: 'Menggunakan Tabel R5', label: 'Menggunakan Tabel R5' },
+  { value: 'Menggunakan Tabel R6', label: 'Menggunakan Tabel R6' },
+  { value: 'Menggunakan Tabel R7', label: 'Menggunakan Tabel R7' },
+  { value: 'Menggunakan Tabel R8', label: 'Menggunakan Tabel R8' },
+  { value: 'Menggunakan Tabel R5 & Tabel R6', label: 'Menggunakan Tabel R5 & Tabel R6' },
+  { value: 'Menggunakan Tabel R5 & Tabel R7', label: 'Menggunakan Tabel R5 & Tabel R7' },
+  { value: 'Menggunakan Tabel R5, R6, R7, dan R8', label: 'Menggunakan Tabel R5, R6, R7, dan R8' },
+  {
+    value: 'Menggunakan rubrik percaya diri (Tabel R1)',
+    label: 'Rubrik Percaya Diri (Tabel R1)',
+  },
+  {
+    value: 'Menggunakan rubrik kolaborasi (Tabel R2)',
+    label: 'Rubrik Kolaborasi (Tabel R2)',
+  },
+  {
+    value: 'Menggunakan rubrik komunikasi (Tabel R3)',
+    label: 'Rubrik Komunikasi (Tabel R3)',
+  },
+  {
+    value: 'Menggunakan rubrik problem solving (Tabel R4)',
+    label: 'Rubrik Problem Solving (Tabel R4)',
+  },
+];
+
 export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubrikPengesahanProps) {
   if (mode === 'tugas') {
+    const cpmkOptions = doc.cpmkList.map((c) => ({ value: c.kode, label: c.kode }));
+    const subCpmkOptions = doc.subCpmkList.map((s) => ({ value: s.kode, label: s.kode }));
+    const cplOptions = doc.cplList.map((c) => ({ value: c.kode, label: c.kode }));
+    const rubrikExtraOptions = doc.rubrikPenilaian.map((r) => ({
+      value: `Menggunakan ${r.kode}`,
+      label: `${r.kode} (${r.judul})`,
+    }));
+    const allKriteriaOptions = [...KRITERIA_RUBRIK_PRESETS, ...rubrikExtraOptions];
+
     const addTugas = () => {
       const next: RencanaTugasItem = {
         id: `rt-${Date.now()}`,
         judul: `Tugas ke-${doc.rencanaTugas.length + 1}`,
-        pertemuanKe: 'Pertemuan ke-...',
+        pertemuanKe: 'Pertemuan ke-1',
         pemetaanCpmk: [
           {
             id: `rtc-${Date.now()}`,
@@ -89,11 +139,9 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                     </div>
                     <div>
                       <label className={labelCls}>Jadwal Pertemuan</label>
-                      <input
-                        type="text"
-                        className={inputCls}
+                      <PertemuanTugasInput
                         value={tugas.pertemuanKe}
-                        onChange={(e) => updateTugas({ pertemuanKe: e.target.value })}
+                        onChange={(val) => updateTugas({ pertemuanKe: val })}
                       />
                     </div>
                   </div>
@@ -126,9 +174,9 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                             ...tugas.pemetaanCpmk,
                             {
                               id: `rtc-${Date.now()}`,
-                              cpmk: '',
-                              subCpmk: '',
-                              cpl: '',
+                              cpmk: doc.cpmkList[0]?.kode || '',
+                              subCpmk: doc.subCpmkList[0]?.kode || '',
+                              cpl: doc.cplList[0]?.kode || '',
                               bobot: 0,
                               kriteria: 'Menggunakan Tabel R5',
                             },
@@ -141,81 +189,193 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                     </button>
                   </div>
 
-                  {tugas.pemetaanCpmk.map((row, rIdx) => (
-                    <div key={row.id} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
-                      <input
-                        type="text"
-                        placeholder="CPMK"
-                        className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
-                        value={row.cpmk}
-                        onChange={(e) => {
-                          const next = [...tugas.pemetaanCpmk];
-                          next[rIdx] = { ...row, cpmk: e.target.value };
-                          updateTugas({ pemetaanCpmk: next });
-                        }}
-                      />
-                      <input
-                        type="text"
-                        placeholder="Sub-CPMK"
-                        className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
-                        value={row.subCpmk}
-                        onChange={(e) => {
-                          const next = [...tugas.pemetaanCpmk];
-                          next[rIdx] = { ...row, subCpmk: e.target.value };
-                          updateTugas({ pemetaanCpmk: next });
-                        }}
-                      />
-                      <input
-                        type="text"
-                        placeholder="CPL"
-                        className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
-                        value={row.cpl}
-                        onChange={(e) => {
-                          const next = [...tugas.pemetaanCpmk];
-                          next[rIdx] = { ...row, cpl: e.target.value };
-                          updateTugas({ pemetaanCpmk: next });
-                        }}
-                      />
-                      <div className="flex items-center gap-1 sm:col-span-2">
-                        <input
-                          type="number"
-                          step="0.25"
-                          className={`${inputCls} font-mono-code text-xs text-right`}
-                          value={row.bobot}
-                          onChange={(e) => {
-                            const next = [...tugas.pemetaanCpmk];
-                            next[rIdx] = { ...row, bobot: Number(e.target.value) };
-                            updateTugas({ pemetaanCpmk: next });
+                  {tugas.pemetaanCpmk.map((row, rIdx) => {
+                    const patchRow = (patch: Partial<TugasPemetaanRow>) => {
+                      const next = [...tugas.pemetaanCpmk];
+                      next[rIdx] = { ...row, ...patch };
+                      updateTugas({ pemetaanCpmk: next });
+                    };
+                    return (
+                      <div key={row.id} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                        <SelectWithFallback
+                          ariaLabel="CPMK Tugas"
+                          className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
+                          placeholder="-- CPMK --"
+                          value={row.cpmk}
+                          options={cpmkOptions}
+                          onChange={(val) => patchRow({ cpmk: val })}
+                        />
+                        <SelectWithFallback
+                          ariaLabel="Sub-CPMK Tugas"
+                          className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
+                          placeholder="-- Sub-CPMK --"
+                          value={row.subCpmk}
+                          options={subCpmkOptions}
+                          onChange={(val) => {
+                            const matchedSub = doc.subCpmkList.find((s) => s.kode === val);
+                            patchRow({
+                              subCpmk: val,
+                              cpmk: matchedSub?.cpmkKode || row.cpmk,
+                              cpl: matchedSub?.cplKode || row.cpl,
+                            });
                           }}
                         />
-                        <span className="text-xs text-slate-500">%</span>
+                        <SelectWithFallback
+                          ariaLabel="CPL Tugas"
+                          className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
+                          placeholder="-- CPL --"
+                          value={row.cpl}
+                          options={cplOptions}
+                          onChange={(val) => patchRow({ cpl: val })}
+                        />
+                        <div className="sm:col-span-2">
+                          <NumberSelect
+                            ariaLabel="Bobot Tugas"
+                            value={row.bobot}
+                            options={BOBOT_TUGAS_OPTIONS}
+                            suffix="%"
+                            className={`${inputCls} text-xs text-right`}
+                            onChange={(val) => patchRow({ bobot: val })}
+                          />
+                        </div>
+                        <SelectWithFallback
+                          ariaLabel="Kriteria Rubrik Tugas"
+                          className={`${inputCls} sm:col-span-3 text-xs`}
+                          placeholder="-- Pilih Kriteria --"
+                          value={row.kriteria}
+                          options={allKriteriaOptions}
+                          onChange={(val) => patchRow({ kriteria: val })}
+                        />
+                        <div className="flex justify-end sm:col-span-1">
+                          <button
+                            type="button"
+                            aria-label="Hapus baris pemetaan"
+                            onClick={() =>
+                              updateTugas({
+                                pemetaanCpmk: tugas.pemetaanCpmk.filter((x) => x.id !== row.id),
+                              })
+                            }
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-red-700"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
-                      <input
-                        type="text"
-                        placeholder="Kriteria (Tabel R5)"
-                        className={`${inputCls} sm:col-span-3 text-xs`}
-                        value={row.kriteria}
-                        onChange={(e) => {
-                          const next = [...tugas.pemetaanCpmk];
-                          next[rIdx] = { ...row, kriteria: e.target.value };
-                          updateTugas({ pemetaanCpmk: next });
-                        }}
-                      />
-                      <div className="flex justify-end sm:col-span-1">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateTugas({
-                              pemetaanCpmk: tugas.pemetaanCpmk.filter((x) => x.id !== row.id),
-                            })
-                          }
-                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-red-700"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
+                </div>
+
+                {/* Pemetaan Soft Skill */}
+                <div className="space-y-2 border-t border-slate-100 pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-slate-700">
+                      Pemetaan Soft Skill (Tabel R1 – R4)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateTugas({
+                          pemetaanSoftSkill: [
+                            ...tugas.pemetaanSoftSkill,
+                            {
+                              id: `rts-${Date.now()}`,
+                              cpmk: doc.cpmkList[0]?.kode || '',
+                              subCpmk: doc.subCpmkList[0]?.kode || '',
+                              cpl: doc.cplList[0]?.kode || '',
+                              bobot: 1.25,
+                              kriteria: 'Menggunakan rubrik percaya diri (Tabel R1)',
+                            },
+                          ],
+                        })
+                      }
+                      className="text-xs font-medium text-red-700 hover:underline"
+                    >
+                      + Tambah Baris Soft Skill
+                    </button>
+                  </div>
+
+                  {tugas.pemetaanSoftSkill.length === 0 ? (
+                    <p className="text-xs text-slate-400">
+                      Tidak ada komponen soft skill pada tugas ini.
+                    </p>
+                  ) : (
+                    tugas.pemetaanSoftSkill.map((row, rIdx) => {
+                      const patchSoft = (patch: Partial<TugasPemetaanRow>) => {
+                        const next = [...tugas.pemetaanSoftSkill];
+                        next[rIdx] = { ...row, ...patch };
+                        updateTugas({ pemetaanSoftSkill: next });
+                      };
+                      return (
+                        <div key={row.id} className="grid grid-cols-1 gap-2 sm:grid-cols-12">
+                          <SelectWithFallback
+                            ariaLabel="CPMK Soft Skill"
+                            className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
+                            placeholder="-- CPMK --"
+                            value={row.cpmk}
+                            options={cpmkOptions}
+                            onChange={(val) => patchSoft({ cpmk: val })}
+                          />
+                          <SelectWithFallback
+                            ariaLabel="Sub-CPMK Soft Skill"
+                            className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
+                            placeholder="-- Sub-CPMK --"
+                            value={row.subCpmk}
+                            options={subCpmkOptions}
+                            onChange={(val) => {
+                              const matchedSub = doc.subCpmkList.find((s) => s.kode === val);
+                              patchSoft({
+                                subCpmk: val,
+                                cpmk: matchedSub?.cpmkKode || row.cpmk,
+                                cpl: matchedSub?.cplKode || row.cpl,
+                              });
+                            }}
+                          />
+                          <SelectWithFallback
+                            ariaLabel="CPL Soft Skill"
+                            className={`${inputCls} sm:col-span-2 font-mono-code text-xs`}
+                            placeholder="-- CPL --"
+                            value={row.cpl}
+                            options={cplOptions}
+                            onChange={(val) => patchSoft({ cpl: val })}
+                          />
+                          <div className="sm:col-span-2">
+                            <NumberSelect
+                              ariaLabel="Bobot Soft Skill"
+                              value={row.bobot}
+                              options={BOBOT_TUGAS_OPTIONS}
+                              suffix="%"
+                              className={`${inputCls} text-xs text-right`}
+                              onChange={(val) => patchSoft({ bobot: val })}
+                            />
+                          </div>
+                          <SelectWithFallback
+                            ariaLabel="Kriteria Rubrik Soft Skill"
+                            className={`${inputCls} sm:col-span-3 text-xs`}
+                            placeholder="-- Pilih Rubrik --"
+                            value={row.kriteria}
+                            options={allKriteriaOptions}
+                            onChange={(val) => patchSoft({ kriteria: val })}
+                          />
+                          <div className="flex justify-end sm:col-span-1">
+                            <button
+                              type="button"
+                              aria-label="Hapus baris soft skill"
+                              onClick={() =>
+                                updateTugas({
+                                  pemetaanSoftSkill: tugas.pemetaanSoftSkill.filter(
+                                    (x) => x.id !== row.id,
+                                  ),
+                                })
+                              }
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })
+                  )}
                 </div>
 
                 {/* Deskripsi Tugas */}
@@ -409,11 +569,7 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                   {
                     id: `rev-${Date.now()}`,
                     revisiKe: String(doc.riwayatRevisi.length + 1),
-                    tanggalRevisi: new Date().toLocaleDateString('id-ID', {
-                      day: 'numeric',
-                      month: 'long',
-                      year: 'numeric',
-                    }),
+                    tanggalRevisi: getTodayIndonesianDate(),
                     uraianRevisi: '',
                   },
                 ],
@@ -431,34 +587,35 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
                 <th className="px-3 py-2.5 w-28">Revisi Ke-</th>
-                <th className="px-3 py-2.5 w-48">Tanggal Revisi</th>
+                <th className="px-3 py-2.5 w-52">Tanggal Revisi</th>
                 <th className="px-3 py-2.5">Uraian Revisi</th>
                 <th className="px-3 py-2.5 w-12 text-right">Aksi</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200">
               {doc.riwayatRevisi.map((rev, idx) => (
-                <tr key={rev.id}>
+                <tr key={rev.id} className="align-top">
                   <td className="p-2">
-                    <input
-                      type="text"
-                      className={`${inputCls} font-mono-code text-xs`}
+                    <StringNumberSelect
+                      ariaLabel={`Revisi ke-${rev.revisiKe}`}
+                      className={`${inputCls} text-xs`}
                       value={rev.revisiKe}
-                      onChange={(e) => {
+                      options={REVISI_NUMBERS}
+                      onChange={(val) => {
                         const next = [...doc.riwayatRevisi];
-                        next[idx] = { ...rev, revisiKe: e.target.value };
+                        next[idx] = { ...rev, revisiKe: val };
                         onChange({ ...doc, riwayatRevisi: next });
                       }}
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="text"
-                      className={inputCls}
+                    <IndonesianDateInput
+                      ariaLabel={`Tanggal revisi ${rev.revisiKe}`}
+                      className={`${inputCls} text-xs`}
                       value={rev.tanggalRevisi}
-                      onChange={(e) => {
+                      onChange={(val) => {
                         const next = [...doc.riwayatRevisi];
-                        next[idx] = { ...rev, tanggalRevisi: e.target.value };
+                        next[idx] = { ...rev, tanggalRevisi: val };
                         onChange({ ...doc, riwayatRevisi: next });
                       }}
                     />

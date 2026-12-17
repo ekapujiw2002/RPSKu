@@ -5,6 +5,12 @@ import type {
   RpsDocument,
   SifatPengambilan,
 } from '../../types/rps';
+import {
+  IndonesianDateInput,
+  SelectWithFallback,
+  SksSplitInput,
+  StringNumberSelect,
+} from './FieldControls';
 
 interface IdentitasCpSectionProps {
   doc: RpsDocument;
@@ -14,6 +20,16 @@ interface IdentitasCpSectionProps {
 const inputCls =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15';
 const labelCls = 'block text-xs font-medium text-slate-700 mb-1';
+
+const REVISI_NUMBERS = Array.from({ length: 21 }, (_, i) => i);
+const SEMESTER_NUMBERS = [1, 2, 3, 4, 5, 6, 7, 8];
+const JENIS_MK_OPTIONS = [
+  { value: 'Mata Kuliah Program Studi', label: 'Mata Kuliah Program Studi' },
+  { value: 'Mata Kuliah Fakultas', label: 'Mata Kuliah Fakultas' },
+  { value: 'Mata Kuliah Universitas', label: 'Mata Kuliah Universitas' },
+  { value: 'Mata Kuliah Wajib Umum', label: 'Mata Kuliah Wajib Umum' },
+  { value: 'Mata Kuliah Pilihan', label: 'Mata Kuliah Pilihan' },
+];
 
 export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
   const updateInstitusi = (field: keyof RpsDocument['institusi'], value: string) => {
@@ -98,6 +114,8 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
             <label className={labelCls}>Website</label>
             <input
               type="text"
+              inputMode="url"
+              placeholder="www.mdp.ac.id"
               className={inputCls}
               value={doc.institusi.website}
               onChange={(e) => updateInstitusi('website', e.target.value)}
@@ -115,8 +133,10 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           <div>
             <label className={labelCls}>Telepon</label>
             <input
-              type="text"
-              className={inputCls}
+              type="tel"
+              inputMode="tel"
+              placeholder="0711-376-400"
+              className={`${inputCls} font-mono-code`}
               value={doc.institusi.telepon}
               onChange={(e) => updateInstitusi('telepon', e.target.value)}
             />
@@ -135,29 +155,30 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           </div>
           <div>
             <label className={labelCls}>Tanggal Berlaku Dokumen</label>
-            <input
-              type="text"
+            <IndonesianDateInput
+              ariaLabel="Tanggal Berlaku Dokumen"
               className={inputCls}
               value={doc.dokumen.tanggalBerlaku}
-              onChange={(e) => updateDokumen('tanggalBerlaku', e.target.value)}
+              onChange={(val) => updateDokumen('tanggalBerlaku', val)}
             />
           </div>
           <div>
             <label className={labelCls}>Nomor Revisi Dokumen</label>
-            <input
-              type="text"
-              className={`${inputCls} font-mono-code`}
+            <StringNumberSelect
+              ariaLabel="Nomor Revisi Dokumen"
+              className={inputCls}
               value={doc.dokumen.revisi}
-              onChange={(e) => updateDokumen('revisi', e.target.value)}
+              options={REVISI_NUMBERS}
+              onChange={(val) => updateDokumen('revisi', val)}
             />
           </div>
           <div>
             <label className={labelCls}>Tanggal Revisi Dokumen</label>
-            <input
-              type="text"
+            <IndonesianDateInput
+              ariaLabel="Tanggal Revisi Dokumen"
               className={inputCls}
               value={doc.dokumen.tanggalRevisi}
-              onChange={(e) => updateDokumen('tanggalRevisi', e.target.value)}
+              onChange={(val) => updateDokumen('tanggalRevisi', val)}
             />
           </div>
         </div>
@@ -173,20 +194,22 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div>
             <label className={labelCls}>Revisi ke-</label>
-            <input
-              type="text"
-              className={`${inputCls} font-mono-code`}
+            <StringNumberSelect
+              ariaLabel="Revisi ke"
+              className={inputCls}
               value={doc.rekaman.revisiKe}
-              onChange={(e) => updateRekaman('revisiKe', e.target.value)}
+              options={REVISI_NUMBERS}
+              prefix="Revisi ke-"
+              onChange={(val) => updateRekaman('revisiKe', val)}
             />
           </div>
           <div>
             <label className={labelCls}>Tanggal Berlaku Semester</label>
-            <input
-              type="text"
+            <IndonesianDateInput
+              ariaLabel="Tanggal Berlaku Semester"
               className={inputCls}
               value={doc.rekaman.tanggalBerlaku}
-              onChange={(e) => updateRekaman('tanggalBerlaku', e.target.value)}
+              onChange={(val) => updateRekaman('tanggalBerlaku', val)}
             />
           </div>
         </div>
@@ -220,12 +243,9 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           </div>
           <div>
             <label className={labelCls}>Bobot Mata Kuliah (SKS)</label>
-            <input
-              type="text"
-              className={`${inputCls} font-mono-code`}
-              placeholder="Contoh: 2/1 sks"
+            <SksSplitInput
               value={doc.identitas.bobotMataKuliah}
-              onChange={(e) => updateIdentitas('bobotMataKuliah', e.target.value)}
+              onChange={(val) => updateIdentitas('bobotMataKuliah', val)}
             />
           </div>
           <div>
@@ -248,11 +268,12 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           </div>
           <div>
             <label className={labelCls}>Jenis Mata Kuliah</label>
-            <input
-              type="text"
+            <SelectWithFallback
+              ariaLabel="Jenis Mata Kuliah"
               className={inputCls}
               value={doc.identitas.jenis}
-              onChange={(e) => updateIdentitas('jenis', e.target.value)}
+              options={JENIS_MK_OPTIONS}
+              onChange={(val) => updateIdentitas('jenis', val)}
             />
           </div>
           <div>
@@ -266,11 +287,13 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           </div>
           <div>
             <label className={labelCls}>Semester</label>
-            <input
-              type="text"
-              className={`${inputCls} font-mono-code`}
+            <StringNumberSelect
+              ariaLabel="Semester"
+              className={inputCls}
               value={doc.identitas.semester}
-              onChange={(e) => updateIdentitas('semester', e.target.value)}
+              options={SEMESTER_NUMBERS}
+              prefix="Semester "
+              onChange={(val) => updateIdentitas('semester', val)}
             />
           </div>
           <div>
@@ -511,27 +534,29 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
                     />
                   </td>
                   <td className="p-2.5">
-                    <input
-                      type="text"
-                      list="cpmk-options"
+                    <SelectWithFallback
+                      ariaLabel={`CPMK untuk ${sub.kode}`}
                       className={`${inputCls} font-mono-code text-xs`}
+                      placeholder="-- CPMK --"
                       value={sub.cpmkKode}
-                      onChange={(e) => {
+                      options={doc.cpmkList.map((c) => ({ value: c.kode, label: c.kode }))}
+                      onChange={(val) => {
                         const next = [...doc.subCpmkList];
-                        next[idx] = { ...sub, cpmkKode: e.target.value };
+                        next[idx] = { ...sub, cpmkKode: val };
                         onChange({ ...doc, subCpmkList: next });
                       }}
                     />
                   </td>
                   <td className="p-2.5">
-                    <input
-                      type="text"
-                      list="cpl-options"
+                    <SelectWithFallback
+                      ariaLabel={`CPL untuk ${sub.kode}`}
                       className={`${inputCls} font-mono-code text-xs`}
+                      placeholder="-- CPL --"
                       value={sub.cplKode}
-                      onChange={(e) => {
+                      options={doc.cplList.map((c) => ({ value: c.kode, label: c.kode }))}
+                      onChange={(val) => {
                         const next = [...doc.subCpmkList];
-                        next[idx] = { ...sub, cplKode: e.target.value };
+                        next[idx] = { ...sub, cplKode: val };
                         onChange({ ...doc, subCpmkList: next });
                       }}
                     />
@@ -568,16 +593,6 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
             </tbody>
           </table>
         </div>
-        <datalist id="cpmk-options">
-          {doc.cpmkList.map((c) => (
-            <option key={c.id} value={c.kode} />
-          ))}
-        </datalist>
-        <datalist id="cpl-options">
-          {doc.cplList.map((c) => (
-            <option key={c.id} value={c.kode} />
-          ))}
-        </datalist>
       </section>
 
       {/* Bahan Kajian & Deskripsi Singkat */}

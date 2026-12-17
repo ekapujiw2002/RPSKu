@@ -1,5 +1,14 @@
 import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import type { RpsDocument, SapGroup, SapPertemuan, TabelKuliahRow } from '../../types/rps';
+import {
+  AlokasiWaktuInput,
+  CapaianPembelajaranMultiSelect,
+  NumberSelect,
+  PertemuanRangeInput,
+  PustakaRujukanInput,
+  SelectWithFallback,
+  SubCpmkMultiSelect,
+} from './FieldControls';
 
 interface TabelKuliahSapSectionProps {
   doc: RpsDocument;
@@ -10,8 +19,47 @@ interface TabelKuliahSapSectionProps {
 const inputCls =
   'w-full rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-red-700 focus:outline-none focus:ring-2 focus:ring-red-700/15';
 
+const PERCENT_OPTIONS = Array.from({ length: 101 }, (_, i) => i);
+
+const BASE_SOAL_CODES = [
+  '-',
+  'KUIS 1',
+  'KUIS 2',
+  'KUIS 3',
+  'TUGAS 1',
+  'TUGAS 2',
+  'TUGAS 3',
+  'TUGAS 4',
+  'TUGAS 5',
+  'UTS',
+  'UAS',
+];
+
+function buildSoalOptions(doc: RpsDocument) {
+  const seen = new Set<string>();
+  const out: { value: string; label: string }[] = [];
+  const pushCode = (code: string) => {
+    const clean = code.trim();
+    if (!clean || seen.has(clean)) return;
+    seen.add(clean);
+    out.push({ value: clean, label: clean === '-' ? '- (Tidak ada)' : clean });
+  };
+
+  BASE_SOAL_CODES.forEach(pushCode);
+  for (const rt of doc.rencanaTugas) {
+    const match = /(tugas|kuis)\s*(?:ke-?\s*)?(\d+)/i.exec(rt.judul);
+    if (match) {
+      pushCode(`${match[1].toUpperCase()} ${match[2]}`);
+    } else if (rt.judul.trim()) {
+      pushCode(rt.judul.trim().toUpperCase());
+    }
+  }
+  return out;
+}
+
 export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSectionProps) {
   if (mode === 'tabel-kuliah') {
+    const soalOptions = buildSoalOptions(doc);
     const addRow = (tipe: TabelKuliahRow['tipe'] = 'kuliah') => {
       const nextNum = doc.tabelKuliah.length + 1;
       onChange({
@@ -64,11 +112,11 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
           <table className="w-full border-collapse text-left text-sm">
             <thead>
               <tr className="border-b border-slate-200 bg-slate-50 text-xs font-semibold text-slate-600">
-                <th className="px-3 py-2.5 w-28">Pertemuan Ke-</th>
+                <th className="px-3 py-2.5 w-36">Pertemuan Ke-</th>
                 <th className="px-3 py-2.5 w-28">Jenis</th>
                 <th className="px-3 py-2.5">Pokok Bahasan</th>
-                <th className="px-3 py-2.5 w-56">Tugas Membaca</th>
-                <th className="px-3 py-2.5 w-32">Soal / Evaluasi</th>
+                <th className="px-3 py-2.5 w-64">Tugas Membaca</th>
+                <th className="px-3 py-2.5 w-36">Soal / Evaluasi</th>
                 <th className="px-3 py-2.5 w-12 text-right">Aksi</th>
               </tr>
             </thead>
@@ -79,13 +127,12 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                   className={row.tipe !== 'kuliah' ? 'bg-amber-50/50' : 'hover:bg-slate-50/70'}
                 >
                   <td className="p-2">
-                    <input
-                      type="text"
-                      className={`${inputCls} font-mono-code text-xs`}
+                    <PertemuanRangeInput
+                      format="comma"
                       value={row.pertemuanKe}
-                      onChange={(e) => {
+                      onChange={(val) => {
                         const next = [...doc.tabelKuliah];
-                        next[idx] = { ...row, pertemuanKe: e.target.value };
+                        next[idx] = { ...row, pertemuanKe: val };
                         onChange({ ...doc, tabelKuliah: next });
                       }}
                     />
@@ -95,8 +142,15 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                       className={`${inputCls} text-xs`}
                       value={row.tipe}
                       onChange={(e) => {
+                        const nextTipe = e.target.value as TabelKuliahRow['tipe'];
                         const next = [...doc.tabelKuliah];
-                        next[idx] = { ...row, tipe: e.target.value as TabelKuliahRow['tipe'] };
+                        const autoSoal =
+                          nextTipe === 'uts' && (!row.soal || row.soal === '-')
+                            ? 'UTS'
+                            : nextTipe === 'uas' && (!row.soal || row.soal === '-')
+                              ? 'UAS'
+                              : row.soal;
+                        next[idx] = { ...row, tipe: nextTipe, soal: autoSoal };
                         onChange({ ...doc, tabelKuliah: next });
                       }}
                     >
@@ -118,25 +172,28 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="text"
-                      className={`${inputCls} font-mono-code text-xs`}
+                    <PustakaRujukanInput
                       value={row.tugasMembaca}
-                      onChange={(e) => {
+                      utama={doc.pustaka.utama}
+                      pendukung={doc.pustaka.pendukung}
+                      placeholder="BW1 CH1, BP6 atau -"
+                      onChange={(val) => {
                         const next = [...doc.tabelKuliah];
-                        next[idx] = { ...row, tugasMembaca: e.target.value };
+                        next[idx] = { ...row, tugasMembaca: val };
                         onChange({ ...doc, tabelKuliah: next });
                       }}
                     />
                   </td>
                   <td className="p-2">
-                    <input
-                      type="text"
+                    <SelectWithFallback
+                      ariaLabel={`Soal pertemuan ${row.pertemuanKe}`}
                       className={`${inputCls} font-mono-code text-xs`}
+                      placeholder="-- Pilih --"
                       value={row.soal}
-                      onChange={(e) => {
+                      options={soalOptions}
+                      onChange={(val) => {
                         const next = [...doc.tabelKuliah];
-                        next[idx] = { ...row, soal: e.target.value };
+                        next[idx] = { ...row, soal: val };
                         onChange({ ...doc, tabelKuliah: next });
                       }}
                     />
@@ -284,17 +341,16 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-medium text-slate-700 mb-1">
-                    Capaian Pembelajaran (satu per baris)
+                  <label className="block text-xs font-medium text-slate-700 mb-1.5">
+                    Capaian Pembelajaran (pilih dari daftar CPMK)
                   </label>
-                  <textarea
-                    rows={2}
-                    className={inputCls}
-                    value={group.capaianPembelajaran.join('\n')}
-                    onChange={(e) =>
+                  <CapaianPembelajaranMultiSelect
+                    selected={group.capaianPembelajaran}
+                    available={doc.cpmkList}
+                    onChange={(nextList) =>
                       updateGroup(gIdx, {
                         ...group,
-                        capaianPembelajaran: e.target.value.split('\n'),
+                        capaianPembelajaran: nextList,
                       })
                     }
                   />
@@ -339,61 +395,48 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                     key={p.id}
                     className="space-y-4 border-b border-slate-100 pb-6 last:border-b-0 last:pb-0"
                   >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap items-center gap-3">
-                        <div className="w-28">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex flex-wrap items-start gap-4 flex-1">
+                        <div>
                           <label className="block text-xs font-medium text-slate-600 mb-1">
                             Pertemuan
                           </label>
-                          <input
-                            type="text"
-                            className={`${inputCls} font-mono-code text-xs`}
+                          <PertemuanRangeInput
+                            format="dash"
                             value={p.nomorPertemuan}
-                            onChange={(e) => updatePertemuan({ nomorPertemuan: e.target.value })}
+                            onChange={(val) => updatePertemuan({ nomorPertemuan: val })}
                           />
                         </div>
-                        <div className="w-36">
+                        <div>
                           <label className="block text-xs font-medium text-slate-600 mb-1">
                             Alokasi Waktu
                           </label>
-                          <input
-                            type="text"
-                            className={`${inputCls} font-mono-code text-xs`}
+                          <AlokasiWaktuInput
                             value={p.alokasiWaktu}
-                            onChange={(e) => updatePertemuan({ alokasiWaktu: e.target.value })}
+                            onChange={(val) => updatePertemuan({ alokasiWaktu: val })}
                           />
                         </div>
                         <div className="w-24">
                           <label className="block text-xs font-medium text-slate-600 mb-1">
                             Bobot (%)
                           </label>
-                          <input
-                            type="number"
-                            min={0}
-                            max={100}
-                            className={`${inputCls} font-mono-code text-xs text-right`}
+                          <NumberSelect
+                            ariaLabel="Bobot Penilaian Pertemuan"
                             value={p.bobotPenilaian}
-                            onChange={(e) =>
-                              updatePertemuan({ bobotPenilaian: Number(e.target.value) })
-                            }
+                            options={PERCENT_OPTIONS}
+                            suffix="%"
+                            className={`${inputCls} text-xs text-right`}
+                            onChange={(val) => updatePertemuan({ bobotPenilaian: val })}
                           />
                         </div>
-                        <div className="min-w-[200px] flex-1">
+                        <div className="min-w-[240px] flex-1">
                           <label className="block text-xs font-medium text-slate-600 mb-1">
-                            Sub-CPMK (pisahkan koma)
+                            Sub-CPMK Terkait
                           </label>
-                          <input
-                            type="text"
-                            className={`${inputCls} font-mono-code text-xs`}
-                            value={p.subCpmkList.join(', ')}
-                            onChange={(e) =>
-                              updatePertemuan({
-                                subCpmkList: e.target.value
-                                  .split(',')
-                                  .map((s) => s.trim())
-                                  .filter(Boolean),
-                              })
-                            }
+                          <SubCpmkMultiSelect
+                            selected={p.subCpmkList}
+                            available={doc.subCpmkList}
+                            onChange={(nextList) => updatePertemuan({ subCpmkList: nextList })}
                           />
                         </div>
                       </div>
@@ -459,6 +502,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                         <p className="text-xs font-semibold text-slate-700">Luring (Offline)</p>
                         <input
                           type="text"
+                          list="sap-bentuk-luring"
                           placeholder="Bentuk Pembelajaran"
                           className={inputCls}
                           value={p.luringBentuk}
@@ -466,6 +510,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                         />
                         <input
                           type="text"
+                          list="sap-metode-pembelajaran"
                           placeholder="Metode Pembelajaran"
                           className={inputCls}
                           value={p.luringMetode}
@@ -486,6 +531,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                         </p>
                         <input
                           type="text"
+                          list="sap-bentuk-daring"
                           placeholder="Bentuk Pembelajaran Daring"
                           className={inputCls}
                           value={p.daringBentuk}
@@ -493,17 +539,18 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                         />
                         <input
                           type="text"
+                          list="sap-metode-pembelajaran"
                           placeholder="Metode Pembelajaran Daring"
                           className={inputCls}
                           value={p.daringMetode}
                           onChange={(e) => updatePertemuan({ daringMetode: e.target.value })}
                         />
-                        <input
-                          type="text"
-                          placeholder="Kode Rujukan (mis. BW1 CH1, BP6)"
-                          className={`${inputCls} font-mono-code text-xs`}
+                        <PustakaRujukanInput
                           value={p.rujukan}
-                          onChange={(e) => updatePertemuan({ rujukan: e.target.value })}
+                          utama={doc.pustaka.utama}
+                          pendukung={doc.pustaka.pendukung}
+                          placeholder="Kode Rujukan (mis. BW1 CH1, BP6)"
+                          onChange={(val) => updatePertemuan({ rujukan: val })}
                         />
                       </div>
                     </div>
@@ -514,6 +561,29 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
           </div>
         ))}
       </div>
+
+      <datalist id="sap-bentuk-luring">
+        <option value="Pertemuan tatap muka di kelas" />
+        <option value="Praktikum di laboratorium" />
+        <option value="Presentasi & Diskusi" />
+        <option value="Seminar / Tutorial" />
+        <option value="-" />
+      </datalist>
+      <datalist id="sap-bentuk-daring">
+        <option value="-" />
+        <option value="Pembelajaran sinkron (Video Conference)" />
+        <option value="Pembelajaran asinkron (LMS / SPADA)" />
+        <option value="Forum Diskusi Online" />
+      </datalist>
+      <datalist id="sap-metode-pembelajaran">
+        <option value="Pemaparan materi dan tanya jawab" />
+        <option value="Pemaparan materi dan latihan soal" />
+        <option value="Diskusi kelompok & Studi kasus" />
+        <option value="Pembelajaran berbasis masalah (PBL)" />
+        <option value="Pembelajaran berbasis proyek (PjBL)" />
+        <option value="Pembelajaran langsung di kelas" />
+        <option value="-" />
+      </datalist>
     </div>
   );
 }

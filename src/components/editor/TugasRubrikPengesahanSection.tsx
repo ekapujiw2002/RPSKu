@@ -8,6 +8,7 @@ import {
   SelectWithFallback,
   StringNumberSelect,
 } from './FieldControls';
+import { RubrikEditorSection } from './RubrikEditorSection';
 
 interface TugasRubrikPengesahanProps {
   doc: RpsDocument;
@@ -400,94 +401,10 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
 
   if (mode === 'rubrik') {
     return (
-      <div className="space-y-6">
-        <div className="border-b border-slate-200 pb-3">
-          <h2 className="font-display text-lg font-semibold text-slate-900">
-            Instrumen Penilaian (Rubrik Tabel R1 – R8)
-          </h2>
-          <p className="text-sm text-slate-500">
-            Rubrik standar penilaian soft skill, analisis teori, laporan praktikum, video, dan poster yang terlampir dalam dokumen RPS.
-          </p>
-        </div>
-
-        <div className="space-y-6">
-          {doc.rubrikPenilaian.map((rubrik, rIdx) => (
-            <div key={rubrik.id} className="rounded-lg border border-slate-200 bg-white p-5 space-y-3">
-              <div className="flex items-center justify-between border-b border-slate-100 pb-2">
-                <h3 className="font-display text-sm font-semibold text-slate-900">
-                  <span className="font-mono-code text-red-800 mr-2">{rubrik.kode}</span>
-                  {rubrik.judul}
-                </h3>
-              </div>
-
-              {rubrik.tipe === 'checklist-4' && rubrik.itemsChecklist && (
-                <div className="space-y-2">
-                  <label className={labelCls}>Aspek Penilaian Skala 1–4 (satu per baris)</label>
-                  <textarea
-                    rows={6}
-                    className={inputCls}
-                    value={rubrik.itemsChecklist.join('\n')}
-                    onChange={(e) => {
-                      const next = [...doc.rubrikPenilaian];
-                      next[rIdx] = { ...rubrik, itemsChecklist: e.target.value.split('\n') };
-                      onChange({ ...doc, rubrikPenilaian: next });
-                    }}
-                  />
-                </div>
-              )}
-
-              {rubrik.tipe === 'matriks-5' && rubrik.aspekMatriks && (
-                <div className="space-y-2">
-                  <label className={labelCls}>Aspek Penilaian Skala 0–100 (satu per baris)</label>
-                  <textarea
-                    rows={5}
-                    className={inputCls}
-                    value={rubrik.aspekMatriks.map((a) => a.aspek).join('\n')}
-                    onChange={(e) => {
-                      const next = [...doc.rubrikPenilaian];
-                      next[rIdx] = {
-                        ...rubrik,
-                        aspekMatriks: e.target.value.split('\n').map((txt, idx) => ({
-                          id: rubrik.aspekMatriks?.[idx]?.id || `r5-${idx}`,
-                          aspek: txt,
-                        })),
-                      };
-                      onChange({ ...doc, rubrikPenilaian: next });
-                    }}
-                  />
-                </div>
-              )}
-
-              {rubrik.tipe === 'indikator-4' && rubrik.aspekIndikator && (
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-xs">
-                    <thead>
-                      <tr className="border-b border-slate-200 bg-slate-50 text-slate-600">
-                        <th className="p-2 w-48">Aspek Penilaian</th>
-                        <th className="p-2">Skor 4</th>
-                        <th className="p-2">Skor 3</th>
-                        <th className="p-2">Skor 2</th>
-                        <th className="p-2">Skor 1</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-200">
-                      {rubrik.aspekIndikator.map((asp) => (
-                        <tr key={asp.id} className="align-top">
-                          <td className="p-2 font-medium text-slate-800">{asp.aspek}</td>
-                          <td className="p-2 text-slate-600">{asp.indikatorSkor4}</td>
-                          <td className="p-2 text-slate-600">{asp.indikatorSkor3}</td>
-                          <td className="p-2 text-slate-600">{asp.indikatorSkor2}</td>
-                          <td className="p-2 text-slate-600">{asp.indikatorSkor1}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
+      <RubrikEditorSection
+        rubrikPenilaian={doc.rubrikPenilaian}
+        onChange={(nextRubrik) => onChange({ ...doc, rubrikPenilaian: nextRubrik })}
+      />
     );
   }
 

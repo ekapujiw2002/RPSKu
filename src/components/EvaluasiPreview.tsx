@@ -146,7 +146,10 @@ export function EvaluasiPreview({
       </div>
 
       {/* Main Sheet Viewport */}
-      <div className="mx-auto max-w-[1200px] rounded-lg border border-slate-200 bg-white p-8 print:border-none print:p-0">
+      <div
+        style={{ fontFamily: 'Cambria, "Times New Roman", Times, serif' }}
+        className="print-only-sheet mx-auto max-w-[1200px] rounded-lg border border-slate-200 bg-white p-8 print:border-none print:p-0"
+      >
         {activeTab === 'summary' && (
           <div className="space-y-8">
             {/* Official Header FM-UMDP-KUR-02.04 */}
@@ -487,33 +490,43 @@ export function EvaluasiPreview({
                       </th>
                     </tr>
                     <tr className="bg-[#9CC2E5] text-slate-900">
-                      <th className="w-20 border border-slate-300 px-2 py-1.5 text-center font-semibold">
+                      <th className="w-20 border border-slate-400 px-2 py-1.5 text-center font-semibold">
                         Pertemuan
                       </th>
-                      <th className="w-40 border border-slate-300 px-2 py-1.5 text-left font-semibold">
+                      <th className="w-40 border border-slate-400 px-2 py-1.5 text-left font-semibold">
                         Instrumen
                       </th>
-                      <th className="w-20 border border-slate-300 px-2 py-1.5 text-right font-semibold">
+                      <th className="w-20 border border-slate-400 px-2 py-1.5 text-right font-semibold">
                         Bobot (%)
                       </th>
-                      <th className="w-24 border border-slate-300 px-2 py-1.5 text-center font-semibold">
+                      <th className="w-24 border border-slate-400 px-2 py-1.5 text-center font-semibold">
                         Kategori
                       </th>
-                      <th className="w-24 border border-slate-300 px-2 py-1.5 text-center font-semibold">
+                      <th className="w-24 border border-slate-400 px-2 py-1.5 text-center font-semibold">
                         CPMK
                       </th>
-                      <th className="w-28 border border-slate-300 px-2 py-1.5 text-center font-semibold">
+                      <th className="w-28 border border-slate-400 px-2 py-1.5 text-center font-semibold">
                         Sub-CPMK
                       </th>
-                      <th className="w-36 border border-slate-300 px-2 py-1.5 text-left font-semibold">
+                      <th className="w-36 border border-slate-400 px-2 py-1.5 text-left font-semibold">
                         Softskill
                       </th>
-                      <th className="w-20 border border-slate-300 px-2 py-1.5 text-center font-semibold">
+                      <th className="w-20 border border-slate-400 px-2 py-1.5 text-center font-semibold">
                         CPL
                       </th>
-                      <th className="w-20 border border-slate-300 px-2 py-1.5 text-right font-semibold">
+                      <th className="w-20 border border-slate-400 px-2 py-1.5 text-right font-semibold">
                         Bobot (%)
                       </th>
+                    </tr>
+                    <tr className="bg-[#9CC2E5] text-slate-900 text-[11px]">
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => (
+                        <th
+                          key={n}
+                          className="border border-slate-400 px-2 py-1 text-center font-normal"
+                        >
+                          ({n})
+                        </th>
+                      ))}
                     </tr>
                   </thead>
                   <tbody>
@@ -783,16 +796,16 @@ export function EvaluasiPreview({
                 Riwayat Perubahan Dokumen / Rekaman *Diisi Oleh BPM
               </div>
             </div>
-            <table className="w-full border-collapse border border-slate-300 text-xs">
+            <table className="w-full border-collapse border border-slate-900 text-xs">
               <thead>
-                <tr className="bg-[#9CC2E5] text-slate-900">
-                  <th className="w-28 border border-slate-300 px-3 py-2 text-center font-semibold">
+                <tr className="bg-white text-slate-900">
+                  <th className="w-28 border border-slate-900 px-3 py-2 text-center font-bold">
                     Revisi Ke-
                   </th>
-                  <th className="w-44 border border-slate-300 px-3 py-2 text-center font-semibold">
+                  <th className="w-44 border border-slate-900 px-3 py-2 text-center font-bold">
                     Tanggal Revisi
                   </th>
-                  <th className="border border-slate-300 px-3 py-2 text-left font-semibold">
+                  <th className="border border-slate-900 px-3 py-2 text-left font-bold">
                     Uraian Revisi
                   </th>
                 </tr>

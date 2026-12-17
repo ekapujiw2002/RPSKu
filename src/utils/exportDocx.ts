@@ -2,9 +2,12 @@ import {
   AlignmentType,
   BorderStyle,
   Document,
-  HeadingLevel,
+  Header,
+  ImageRun,
   Packer,
   PageBreak,
+  PageNumber,
+  PageOrientation,
   Paragraph,
   ShadingType,
   Table,
@@ -13,86 +16,181 @@ import {
   TextRun,
   WidthType,
 } from 'docx';
-import type { RpsDocument } from '../types/rps';
+import umdpLogoUrl from '../assets/umdp-logo.png';
+import type {
+  RpsDocument,
+  SapGroup,
+  TabelKuliahRow,
+  TugasPemetaanRow,
+} from '../types/rps';
 
-const DEFAULT_FONT = 'Times New Roman';
-const DEFAULT_SIZE = 24; // 12pt in OOXML half-points
+const FONT_CAMBRIA = 'Cambria';
+const FONT_ARIAL = 'Arial';
 
-const BORDER_THIN = {
+const SIZE_SECTION = 21; // 10.5pt
+const SIZE_BODY = 20; // 10pt
+const SIZE_SMALL = 19; // 9.5pt
+const SIZE_SAP = 17; // 8.5pt
+
+const TERRACOTTA_HEX = 'D99594';
+const GOLD_HEADER = 'FFD966';
+const GREEN_HEADER = 'D9EAD3';
+const BRIGHT_YELLOW = 'FFFF00';
+const TUGAS_BAR = 'F7C242';
+const TUGAS_SUBHEADER = 'FFE599';
+const BLUE_TEXT = '0070C0';
+const LINK_BLUE = '0563C1';
+const GREEN_TEXT = '00B050';
+const RED_TEXT = 'C00000';
+
+// F4 / Folio dimensions in twips (215.9mm x 330.2mm)
+const F4_PORTRAIT_WIDTH = 12240;
+const F4_PORTRAIT_HEIGHT = 18720;
+const F4_LANDSCAPE_WIDTH = 18720;
+const MARGIN_LR = 794; // ~14mm
+const MARGIN_TB = 680; // ~12mm
+const HEADER_DIST = 360;
+
+const PORTRAIT_CONTENT_WIDTH = F4_PORTRAIT_WIDTH - MARGIN_LR * 2; // 10652 twips
+const LANDSCAPE_CONTENT_WIDTH = F4_LANDSCAPE_WIDTH - MARGIN_LR * 2; // 17132 twips
+
+const BORDER_BLACK = {
   style: BorderStyle.SINGLE,
   size: 4,
   color: '000000',
 };
 
-const TABLE_BORDERS = {
-  top: BORDER_THIN,
-  bottom: BORDER_THIN,
-  left: BORDER_THIN,
-  right: BORDER_THIN,
-  insideHorizontal: BORDER_THIN,
-  insideVertical: BORDER_THIN,
+const BORDER_TERRACOTTA = {
+  style: BorderStyle.SINGLE,
+  size: 4,
+  color: TERRACOTTA_HEX,
 };
 
-function pText(
-  text: string,
+const BORDER_NONE = {
+  style: BorderStyle.NONE,
+  size: 0,
+  color: 'FFFFFF',
+};
+
+const TABLE_BORDERS_BLACK = {
+  top: BORDER_BLACK,
+  bottom: BORDER_BLACK,
+  left: BORDER_BLACK,
+  right: BORDER_BLACK,
+  insideHorizontal: BORDER_BLACK,
+  insideVertical: BORDER_BLACK,
+};
+
+const TABLE_BORDERS_TERRACOTTA = {
+  top: BORDER_TERRACOTTA,
+  bottom: BORDER_TERRACOTTA,
+  left: BORDER_TERRACOTTA,
+  right: BORDER_TERRACOTTA,
+  insideHorizontal: BORDER_TERRACOTTA,
+  insideVertical: BORDER_TERRACOTTA,
+};
+
+const TABLE_BORDERS_NONE = {
+  top: BORDER_NONE,
+  bottom: BORDER_NONE,
+  left: BORDER_NONE,
+  right: BORDER_NONE,
+  insideHorizontal: BORDER_NONE,
+  insideVertical: BORDER_NONE,
+};
+
+async function loadLogoBytes(overrideBytes?: Uint8Array | null): Promise<Uint8Array | null> {
+  if (overrideBytes !== undefined) return overrideBytes;
+  try {
+    if (typeof fetch !== 'undefined' && umdpLogoUrl) {
+      const res = await fetch(umdpLogoUrl);
+      if (res.ok) {
+        return new Uint8Array(await res.arrayBuffer());
+      }
+    }
+  } catch {
+    // Fallback below if running in non-browser environment without fetch
+  }
+  return null;
+}
+
+interface RunOptions {
+  bold?: boolean;
+  italics?: boolean;
+  size?: number;
+  font?: string;
+  color?: string;
+  underline?: boolean;
+}
+
+function tRun(text: string, opts?: RunOptions): TextRun {
+  return new TextRun({
+    text: text || '',
+    bold: opts?.bold,
+    italics: opts?.italics,
+    size: opts?.size ?? SIZE_BODY,
+    font: opts?.font ?? FONT_CAMBRIA,
+    color: opts?.color,
+    underline: opts?.underline ? {} : undefined,
+  });
+}
+
+function pRuns(
+  children: TextRun[],
   options?: {
-    bold?: boolean;
-    italics?: boolean;
-    size?: number;
     align?: (typeof AlignmentType)[keyof typeof AlignmentType];
     spaceBefore?: number;
     spaceAfter?: number;
-    underline?: boolean;
+    line?: number;
   },
 ): Paragraph {
   return new Paragraph({
     alignment: options?.align,
     spacing: {
-      before: options?.spaceBefore ?? 20,
-      after: options?.spaceAfter ?? 40,
+      before: options?.spaceBefore ?? 15,
+      after: options?.spaceAfter ?? 25,
+      line: options?.line,
     },
-    children: [
-      new TextRun({
-        text: text || '',
-        bold: options?.bold,
-        italics: options?.italics,
-        size: options?.size ?? DEFAULT_SIZE,
-        font: DEFAULT_FONT,
-        underline: options?.underline ? {} : undefined,
-      }),
-    ],
+    children,
   });
 }
 
-function sectionTitle(text: string): Paragraph {
-  return new Paragraph({
-    heading: HeadingLevel.HEADING_2,
-    spacing: { before: 180, after: 80 },
-    children: [
-      new TextRun({
-        text,
-        bold: true,
-        size: DEFAULT_SIZE,
-        font: DEFAULT_FONT,
-        color: '0F172A',
-      }),
-    ],
+function pText(
+  text: string,
+  options?: RunOptions & {
+    align?: (typeof AlignmentType)[keyof typeof AlignmentType];
+    spaceBefore?: number;
+    spaceAfter?: number;
+    line?: number;
+  },
+): Paragraph {
+  return pRuns([tRun(text, options)], options);
+}
+
+function sectionTitle(text: string, center = false): Paragraph {
+  return pText(text, {
+    bold: true,
+    size: SIZE_SECTION,
+    align: center ? AlignmentType.CENTER : AlignmentType.LEFT,
+    spaceBefore: 160,
+    spaceAfter: 70,
   });
 }
 
 function cell(
   children: Paragraph[],
   options?: {
-    widthPct?: number;
+    widthTwips?: number;
     shading?: string;
     colSpan?: number;
     rowSpan?: number;
     vAlign?: 'top' | 'center' | 'bottom';
+    margins?: { top?: number; bottom?: number; left?: number; right?: number };
   },
 ): TableCell {
   return new TableCell({
-    width: options?.widthPct
-      ? { size: options.widthPct, type: WidthType.PERCENTAGE }
+    width: options?.widthTwips
+      ? { size: options.widthTwips, type: WidthType.DXA }
       : undefined,
     shading: options?.shading
       ? { fill: options.shading, type: ShadingType.CLEAR }
@@ -100,61 +198,150 @@ function cell(
     columnSpan: options?.colSpan,
     rowSpan: options?.rowSpan,
     verticalAlign: options?.vAlign ?? 'top',
-    margins: { top: 70, bottom: 70, left: 100, right: 100 },
+    margins: options?.margins ?? { top: 45, bottom: 45, left: 85, right: 85 },
     children,
   });
 }
 
-function buildKopTable(doc: RpsDocument): Table {
-  return new Table({
-    width: { size: 100, type: WidthType.PERCENTAGE },
-    borders: TABLE_BORDERS,
+function colWidthsFromPcts(totalTwips: number, pcts: number[]): number[] {
+  const widths = pcts.map((pct) => Math.floor((totalTwips * pct) / 100));
+  const sum = widths.reduce((a, b) => a + b, 0);
+  if (widths.length > 0) {
+    widths[widths.length - 1] += totalTwips - sum;
+  }
+  return widths;
+}
+
+function computeConsecutiveSpans(values: string[]): number[] {
+  const spans = new Array<number>(values.length).fill(1);
+  let i = 0;
+  while (i < values.length) {
+    const val = values[i];
+    if (!val) {
+      i += 1;
+      continue;
+    }
+    let j = i + 1;
+    while (j < values.length && values[j] === val) {
+      spans[j] = 0;
+      j += 1;
+    }
+    spans[i] = j - i;
+    i = j;
+  }
+  return spans;
+}
+
+function computeKuliahSoalSpans(rows: TabelKuliahRow[]): number[] {
+  const keys = rows.map((r) => {
+    const soal = (r.soal || '').trim();
+    if (r.tipe !== 'kuliah' || !soal || soal === '-') return '';
+    return soal.toUpperCase();
+  });
+  return computeConsecutiveSpans(keys);
+}
+
+function buildTextWithRubrikLinks(text: string, size = SIZE_SMALL): TextRun[] {
+  const parts = text.split(/(Tabel R\s*\d+(?:\s*,\s*R\d+)*)/gi);
+  return parts
+    .filter((part) => part.length > 0)
+    .map((part) =>
+      /^Tabel R\s*\d+/i.test(part)
+        ? tRun(part, { size, color: LINK_BLUE, underline: true })
+        : tRun(part, { size }),
+    );
+}
+
+function buildKopHeader(
+  doc: RpsDocument,
+  totalWidthTwips: number,
+  logoBytes: Uint8Array | null,
+): Header {
+  const [wLogo, wKode, wTgl, wRev] = colWidthsFromPcts(totalWidthTwips, [20, 23, 35, 22]);
+
+  const logoParagraph = logoBytes
+    ? new Paragraph({
+        alignment: AlignmentType.CENTER,
+        spacing: { before: 10, after: 10 },
+        children: [
+          new ImageRun({
+            type: 'png',
+            data: logoBytes,
+            transformation: { width: 76, height: 55 },
+          }),
+        ],
+      })
+    : pText(doc.identitas.kodeMataKuliah || 'UMDP', {
+        bold: true,
+        size: SIZE_BODY,
+        align: AlignmentType.CENTER,
+      });
+
+  const kopTable = new Table({
+    width: { size: totalWidthTwips, type: WidthType.DXA },
+    columnWidths: [wLogo, wKode, wTgl, wRev],
+    borders: TABLE_BORDERS_BLACK,
     rows: [
       new TableRow({
         children: [
+          cell([logoParagraph], {
+            widthTwips: wLogo,
+            rowSpan: 4,
+            vAlign: 'center',
+            margins: { top: 40, bottom: 40, left: 60, right: 60 },
+          }),
           cell(
             [
-              pText(doc.identitas.kodeMataKuliah || 'RPS', {
+              pText(doc.institusi.nama, {
+                font: FONT_ARIAL,
                 bold: true,
-                size: 26,
-                align: AlignmentType.CENTER,
-              }),
-            ],
-            { widthPct: 16, rowSpan: 3, vAlign: 'center', shading: 'F8FAFC' },
-          ),
-          cell(
-            [
-              pText(doc.institusi.nama, { bold: true, size: 26, spaceAfter: 20 }),
-              pText(doc.institusi.alamat, { size: 24, spaceAfter: 10 }),
-              pText(`Telp. ${doc.institusi.telepon} | website: ${doc.institusi.website}`, {
                 size: 24,
+                spaceBefore: 10,
+                spaceAfter: 15,
               }),
+              pText(doc.institusi.alamat, {
+                size: SIZE_SMALL,
+                spaceBefore: 5,
+                spaceAfter: 10,
+              }),
+              pRuns(
+                [
+                  tRun(`Telp. ${doc.institusi.telepon} | website: `, { size: SIZE_SMALL }),
+                  tRun(doc.institusi.website || 'www.mdp.ac.id', {
+                    size: SIZE_SMALL,
+                    color: LINK_BLUE,
+                    underline: true,
+                  }),
+                ],
+                { spaceBefore: 5, spaceAfter: 15 },
+              ),
             ],
-            { widthPct: 84, colSpan: 3 },
+            { widthTwips: wKode + wTgl + wRev, colSpan: 3, vAlign: 'center' },
           ),
         ],
       }),
       new TableRow({
         children: [
           cell(
-            [pText('NAMA DOKUMEN', { bold: true, size: 24, align: AlignmentType.CENTER })],
-            { widthPct: 24, vAlign: 'center' },
+            [pText('NAMA DOKUMEN', { bold: true, size: SIZE_BODY, align: AlignmentType.CENTER })],
+            { widthTwips: wKode, vAlign: 'center' },
           ),
           cell(
             [
               pText('Rencana Pembelajaran Semester (RPS)', {
-                bold: true,
-                size: 26,
+                size: 25,
                 align: AlignmentType.CENTER,
-                spaceAfter: 20,
+                spaceBefore: 10,
+                spaceAfter: 10,
               }),
               pText(`Mata Kuliah ${doc.identitas.namaMataKuliah}`, {
-                bold: true,
-                size: 26,
+                size: 25,
                 align: AlignmentType.CENTER,
+                spaceBefore: 5,
+                spaceAfter: 15,
               }),
             ],
-            { widthPct: 60, colSpan: 2, vAlign: 'center' },
+            { widthTwips: wTgl + wRev, colSpan: 2, vAlign: 'center' },
           ),
         ],
       }),
@@ -162,54 +349,99 @@ function buildKopTable(doc: RpsDocument): Table {
         children: [
           cell(
             [
-              pText('KODE DOKUMEN:', { bold: true, size: 24, align: AlignmentType.CENTER, spaceAfter: 10 }),
-              pText(doc.dokumen.kodeDokumen, { bold: true, size: 24, align: AlignmentType.CENTER }),
+              pText('KODE DOKUMEN:', {
+                bold: true,
+                size: SIZE_SMALL,
+                align: AlignmentType.CENTER,
+                spaceBefore: 10,
+                spaceAfter: 10,
+              }),
+              pText(doc.dokumen.kodeDokumen, {
+                bold: true,
+                size: SIZE_SMALL,
+                align: AlignmentType.CENTER,
+                spaceBefore: 5,
+                spaceAfter: 10,
+              }),
             ],
-            { widthPct: 24 },
+            { widthTwips: wKode, rowSpan: 2, vAlign: 'center' },
+          ),
+          cell(
+            [pText(`Tanggal Berlaku : ${doc.dokumen.tanggalBerlaku}`, { size: SIZE_SMALL })],
+            { widthTwips: wTgl, vAlign: 'center', margins: { top: 30, bottom: 30, left: 80, right: 80 } },
+          ),
+          cell(
+            [pText(`Revisi       : ${doc.dokumen.revisi}`, { size: SIZE_SMALL })],
+            { widthTwips: wRev, vAlign: 'center', margins: { top: 30, bottom: 30, left: 80, right: 80 } },
+          ),
+        ],
+      }),
+      new TableRow({
+        children: [
+          cell(
+            [pText(`Tanggal Revisi  : ${doc.dokumen.tanggalRevisi}`, { size: SIZE_SMALL })],
+            { widthTwips: wTgl, vAlign: 'center', margins: { top: 30, bottom: 30, left: 80, right: 80 } },
           ),
           cell(
             [
-              pText(`Tanggal Berlaku : ${doc.dokumen.tanggalBerlaku}`, { size: 24, spaceAfter: 10 }),
-              pText(`Tanggal Revisi : ${doc.dokumen.tanggalRevisi}`, { size: 24 }),
+              pRuns([
+                tRun('Halaman   : ', { size: SIZE_SMALL }),
+                new TextRun({ children: [PageNumber.CURRENT], bold: true, size: SIZE_SMALL, font: FONT_CAMBRIA }),
+                tRun(' dari ', { bold: true, size: SIZE_SMALL }),
+                new TextRun({ children: [PageNumber.TOTAL_PAGES], bold: true, size: SIZE_SMALL, font: FONT_CAMBRIA }),
+              ]),
             ],
-            { widthPct: 38 },
+            { widthTwips: wRev, vAlign: 'center', margins: { top: 30, bottom: 30, left: 80, right: 80 } },
           ),
-          cell([pText(`Revisi : ${doc.dokumen.revisi}`, { size: 24 })], { widthPct: 22 }),
         ],
       }),
     ],
   });
+
+  return new Header({
+    children: [
+      kopTable,
+      pText('', { size: 8, spaceBefore: 0, spaceAfter: 60 }),
+    ],
+  });
 }
 
-export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
-  const children: (Paragraph | Table)[] = [];
+function buildSectionPortraitAH(doc: RpsDocument): (Paragraph | Table)[] {
+  const out: (Paragraph | Table)[] = [];
 
-  children.push(buildKopTable(doc));
-
-  // A. Identitas Rekaman RPS
-  children.push(sectionTitle('A. IDENTITAS REKAMAN RPS'));
-  children.push(
+  // A. IDENTITAS REKAMAN RPS
+  out.push(sectionTitle('A. IDENTITAS REKAMAN RPS'));
+  const [rekL, rekR] = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [50, 50]);
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: [rekL, rekR],
+      borders: TABLE_BORDERS_NONE,
       rows: [
         new TableRow({
           children: [
-            cell([pText(`Revisi ke- : ${doc.rekaman.revisiKe || '-'}`, { size: 24 })], { widthPct: 50 }),
-            cell([pText(`Tanggal Berlaku : ${doc.rekaman.tanggalBerlaku || '-'}`, { size: 24 })], { widthPct: 50 }),
+            cell([pText(`Revisi ke-  : ${doc.rekaman.revisiKe || '-'}`, { size: SIZE_BODY })], {
+              widthTwips: rekL,
+              margins: { top: 20, bottom: 20, left: 0, right: 80 },
+            }),
+            cell([pText(`Tanggal Berlaku  : ${doc.rekaman.tanggalBerlaku || '-'}`, { size: SIZE_BODY })], {
+              widthTwips: rekR,
+              margins: { top: 20, bottom: 20, left: 80, right: 0 },
+            }),
           ],
         }),
       ],
     }),
   );
 
-  // B. Identitas Mata Kuliah
-  children.push(sectionTitle('B. IDENTITAS MATA KULIAH'));
+  // B. IDENTITAS MATA KULIAH
+  out.push(sectionTitle('B. IDENTITAS MATA KULIAH'));
+  const [idL, idColon, idVal] = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [26, 3, 71]);
   const identitasPairs: [string, string][] = [
     ['Jenis', doc.identitas.jenis],
     ['Program Studi', doc.identitas.programStudi],
     ['Fakultas', doc.identitas.fakultas],
-    ['Nama Mata Kuliah', doc.identitas.namaMataKuliah],
+    ['Nama Mata kuliah', doc.identitas.namaMataKuliah],
     ['Kode Mata Kuliah', doc.identitas.kodeMataKuliah],
     ['Bobot Mata Kuliah', doc.identitas.bobotMataKuliah],
     ['Mata Kuliah Prasyarat', doc.identitas.mataKuliahPrasyarat],
@@ -219,161 +451,323 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
     ['Pendekatan Pembelajaran', doc.identitas.pendekatanPembelajaran],
   ];
 
-  children.push(
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: [idL, idColon, idVal],
+      borders: TABLE_BORDERS_TERRACOTTA,
       rows: identitasPairs.map(
         ([k, v]) =>
           new TableRow({
+            cantSplit: true,
             children: [
-              cell([pText(k, { bold: true, size: 24 })], { widthPct: 32, shading: 'FFFBEB' }),
-              cell([pText(v || '-', { size: 24 })], { widthPct: 68 }),
+              cell([pText(k, { size: SIZE_BODY })], {
+                widthTwips: idL,
+                margins: { top: 30, bottom: 30, left: 80, right: 60 },
+              }),
+              cell([pText(':', { size: SIZE_BODY, align: AlignmentType.CENTER })], {
+                widthTwips: idColon,
+                margins: { top: 30, bottom: 30, left: 20, right: 20 },
+              }),
+              cell(
+                [
+                  pText(v || '-', {
+                    size: SIZE_BODY,
+                    bold: k === 'Sifat Pengambilan',
+                    underline: k === 'Sifat Pengambilan',
+                  }),
+                ],
+                {
+                  widthTwips: idVal,
+                  margins: { top: 30, bottom: 30, left: 80, right: 80 },
+                },
+              ),
             ],
           }),
       ),
     }),
   );
 
-  children.push(pText('', { spaceBefore: 60, spaceAfter: 40 }));
+  out.push(pText('', { size: 10, spaceBefore: 40, spaceAfter: 40 }));
 
-  // Capaian Pembelajaran Table
+  // Capaian Pembelajaran (CP)
+  const [cp1, cp2, cp3, cp4] = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [15, 18, 55, 12]);
+  const subCpmkCpmkSpans = computeConsecutiveSpans(doc.subCpmkList.map((s) => s.cpmkKode.trim()));
+  const subCpmkCplSpans = computeConsecutiveSpans(
+    doc.subCpmkList.map((s) => `${s.cpmkKode.trim()}::${s.cplKode.trim()}`),
+  );
+
   const cpRows: TableRow[] = [
     new TableRow({
+      cantSplit: true,
       children: [
-        cell([pText('Capaian Pembelajaran (CP)', { bold: true, size: 24 })], {
+        cell([pText('Capaian Pembelajaran (CP)', { bold: true, size: 22 })], {
+          widthTwips: PORTRAIT_CONTENT_WIDTH,
           colSpan: 4,
-          shading: 'FDE68A',
+          shading: GOLD_HEADER,
         }),
       ],
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        cell([pText('CPL-PRODI yang dibebankan pada Mata Kuliah', { bold: true, size: 24 })], {
-          colSpan: 4,
-          shading: 'D1FAE5',
-        }),
+        cell(
+          [pText('CPL- PRODI yang dibebankan pada Mata Kuliah', { bold: true, size: SIZE_BODY })],
+          { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 4, shading: GREEN_HEADER },
+        ),
       ],
     }),
     ...doc.cplList.map(
       (cpl) =>
         new TableRow({
+          cantSplit: true,
           children: [
-            cell([pText(cpl.kode, { bold: true, size: 24 })], { widthPct: 16 }),
+            cell([pText(cpl.kode, { size: SIZE_BODY })], { widthTwips: cp1 }),
             cell(
               [
-                pText(cpl.kategori, { bold: true, size: 24, spaceAfter: 20 }),
-                pText(cpl.deskripsi, { size: 24 }),
+                pText(cpl.kategori, { size: SIZE_BODY, spaceAfter: 15 }),
+                pText(cpl.deskripsi, { size: SIZE_BODY }),
               ],
-              { colSpan: 3, widthPct: 84 },
+              { widthTwips: cp2 + cp3 + cp4, colSpan: 3 },
             ),
           ],
         }),
     ),
     new TableRow({
+      cantSplit: true,
       children: [
-        cell([pText('Capaian Pembelajaran Mata Kuliah (CPMK)', { bold: true, size: 24 })], {
-          colSpan: 4,
-          shading: 'D1FAE5',
-        }),
+        cell(
+          [pText('Capaian Pembelajaran Mata Kuliah (CPMK)', { bold: true, size: SIZE_BODY })],
+          { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 4, shading: GREEN_HEADER },
+        ),
       ],
     }),
     ...doc.cpmkList.map(
       (cpmk) =>
         new TableRow({
+          cantSplit: true,
           children: [
-            cell([pText(cpmk.kode, { bold: true, size: 24 })], { widthPct: 16 }),
-            cell([pText(cpmk.deskripsi, { size: 24 })], { colSpan: 3, widthPct: 84 }),
-          ],
-        }),
-    ),
-    new TableRow({
-      children: [
-        cell([pText('CPMK ==> Sub-CPMK ==> CPL', { bold: true, size: 24 })], {
-          colSpan: 4,
-          shading: 'FEF3C7',
-        }),
-      ],
-    }),
-    ...doc.subCpmkList.map(
-      (sub) =>
-        new TableRow({
-          children: [
-            cell([pText(sub.cpmkKode, { bold: true, size: 24 })], { widthPct: 16 }),
-            cell([pText(sub.kode, { bold: true, size: 24 })], { widthPct: 18 }),
-            cell([pText(sub.deskripsi, { size: 24 })], { widthPct: 54 }),
-            cell([pText(sub.cplKode, { bold: true, size: 24, align: AlignmentType.CENTER })], {
-              widthPct: 12,
+            cell([pText(cpmk.kode, { size: SIZE_BODY })], { widthTwips: cp1 }),
+            cell([pText(cpmk.deskripsi, { size: SIZE_BODY })], {
+              widthTwips: cp2 + cp3 + cp4,
+              colSpan: 3,
             }),
           ],
         }),
     ),
     new TableRow({
+      cantSplit: true,
       children: [
-        cell([pText('Bahan Kajian', { bold: true, size: 24, align: AlignmentType.CENTER })], {
+        cell([pText('CPMK==> Sub-CPMK==> CPL', { bold: true, size: SIZE_BODY })], {
+          widthTwips: PORTRAIT_CONTENT_WIDTH,
           colSpan: 4,
-          shading: 'ECFDF5',
+          shading: BRIGHT_YELLOW,
+        }),
+      ],
+    }),
+    ...doc.subCpmkList.map((sub, idx) => {
+      const rowCells: TableCell[] = [];
+      if (subCpmkCpmkSpans[idx] > 0) {
+        rowCells.push(
+          cell([pText(sub.cpmkKode, { size: SIZE_BODY })], {
+            widthTwips: cp1,
+            rowSpan: subCpmkCpmkSpans[idx],
+          }),
+        );
+      }
+      rowCells.push(cell([pText(sub.kode, { size: SIZE_BODY })], { widthTwips: cp2 }));
+      rowCells.push(cell([pText(sub.deskripsi, { size: SIZE_BODY })], { widthTwips: cp3 }));
+      if (subCpmkCplSpans[idx] > 0) {
+        rowCells.push(
+          cell([pText(sub.cplKode, { size: SIZE_BODY })], {
+            widthTwips: cp4,
+            rowSpan: subCpmkCplSpans[idx],
+          }),
+        );
+      }
+      return new TableRow({ cantSplit: true, children: rowCells });
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        cell([pText('', { size: 16, spaceBefore: 10, spaceAfter: 10 })], {
+          widthTwips: PORTRAIT_CONTENT_WIDTH,
+          colSpan: 4,
+          shading: BRIGHT_YELLOW,
         }),
       ],
     }),
     new TableRow({
-      children: [
-        cell(
-          doc.bahanKajian.map((bk, idx) => pText(`${idx + 1}. ${bk}`, { size: 24, spaceAfter: 20 })),
-          { colSpan: 4 },
-        ),
-      ],
-    }),
-    new TableRow({
+      cantSplit: true,
       children: [
         cell(
           [
-            pText('Deskripsi Singkat Mata Kuliah', {
-              bold: true,
-              size: 24,
-              align: AlignmentType.CENTER,
-            }),
+            pText('Keterangan warna:', { bold: true, size: SIZE_BODY, spaceAfter: 10 }),
+            pRuns([
+              tRun('kemampuan; ', { bold: true, size: SIZE_BODY, color: RED_TEXT }),
+              tRun('materi pembelajaran; ', { bold: true, size: SIZE_BODY, color: BLUE_TEXT }),
+              tRun('konteks/ukuran', { bold: true, size: SIZE_BODY, color: GREEN_TEXT }),
+            ]),
           ],
-          { colSpan: 4, shading: 'D1FAE5' },
+          { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 4 },
         ),
       ],
     }),
     new TableRow({
+      cantSplit: true,
       children: [
-        cell([pText(doc.deskripsiSingkat || '-', { size: 24 })], { colSpan: 4 }),
+        cell([pText('Bahan Kajian', { bold: true, size: SIZE_BODY, align: AlignmentType.CENTER })], {
+          widthTwips: PORTRAIT_CONTENT_WIDTH,
+          colSpan: 4,
+          shading: GREEN_HEADER,
+        }),
+      ],
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        cell(
+          doc.bahanKajian.map((bk, idx) =>
+            pText(`${idx + 1})  ${bk}`, { size: SIZE_BODY, spaceBefore: 10, spaceAfter: 15 }),
+          ),
+          { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 4 },
+        ),
+      ],
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        cell(
+          [
+            pText('Deskripsi Singkat Mata Kuliah:', {
+              bold: true,
+              size: SIZE_BODY,
+              align: AlignmentType.CENTER,
+            }),
+          ],
+          { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 4, shading: GREEN_HEADER },
+        ),
+      ],
+    }),
+    new TableRow({
+      cantSplit: true,
+      children: [
+        cell(
+          [
+            pText(doc.deskripsiSingkat || '-', {
+              size: SIZE_BODY,
+              align: AlignmentType.JUSTIFIED,
+            }),
+          ],
+          { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 4 },
+        ),
       ],
     }),
   ];
 
-  children.push(
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: [cp1, cp2, cp3, cp4],
+      borders: TABLE_BORDERS_BLACK,
       rows: cpRows,
     }),
   );
 
-  // C. Dosen Pengampu
-  children.push(sectionTitle('C. DOSEN PENGAMPU'));
-  children.push(
+  // C. DOSEN PENGAMPU
+  out.push(sectionTitle('C. DOSEN PENGAMPU'));
+  const anggotaList = doc.dosenPengampu.anggota.length > 0 ? doc.dosenPengampu.anggota : ['-'];
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: [idL, idColon, idVal],
+      borders: TABLE_BORDERS_TERRACOTTA,
+      rows: [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            cell([pText('Koordinator Mata Kuliah', { size: SIZE_BODY })], { widthTwips: idL }),
+            cell([pText(':', { size: SIZE_BODY, align: AlignmentType.CENTER })], {
+              widthTwips: idColon,
+              margins: { top: 30, bottom: 30, left: 20, right: 20 },
+            }),
+            cell([pText(doc.dosenPengampu.koordinator || '-', { size: SIZE_BODY })], {
+              widthTwips: idVal,
+            }),
+          ],
+        }),
+        ...anggotaList.map(
+          (nama, idx) =>
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell([pText(idx === 0 ? 'Anggota' : '', { size: SIZE_BODY })], { widthTwips: idL }),
+                cell([pText(idx === 0 ? ':' : '', { size: SIZE_BODY, align: AlignmentType.CENTER })], {
+                  widthTwips: idColon,
+                  margins: { top: 30, bottom: 30, left: 20, right: 20 },
+                }),
+                cell(
+                  [
+                    pText(nama === '-' && anggotaList.length === 1 ? '-' : `${idx + 1}. ${nama}`, {
+                      size: SIZE_BODY,
+                    }),
+                  ],
+                  { widthTwips: idVal },
+                ),
+              ],
+            }),
+        ),
+      ],
+    }),
+  );
+
+  // D. PUSTAKA
+  out.push(sectionTitle('D. PUSTAKA'));
+  out.push(
+    new Table({
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: [idL, idColon, idVal],
+      borders: TABLE_BORDERS_TERRACOTTA,
       rows: [
         new TableRow({
           children: [
-            cell([pText('Koordinator Mata Kuliah', { bold: true, size: 24 })], { widthPct: 32 }),
-            cell([pText(doc.dosenPengampu.koordinator || '-', { size: 24 })], { widthPct: 68 }),
+            cell([pText('Utama', { size: SIZE_BODY })], { widthTwips: idL }),
+            cell([pText(':', { size: SIZE_BODY, align: AlignmentType.CENTER })], {
+              widthTwips: idColon,
+              margins: { top: 30, bottom: 30, left: 20, right: 20 },
+            }),
+            cell(
+              doc.pustaka.utama.length > 0
+                ? doc.pustaka.utama.map((p, i) =>
+                    pText(`${i + 1}. ${p.kode ? `[${p.kode}] ` : ''}${p.referensi}`, {
+                      size: SIZE_BODY,
+                      spaceBefore: 10,
+                      spaceAfter: 15,
+                    }),
+                  )
+                : [pText('-', { size: SIZE_BODY })],
+              { widthTwips: idVal },
+            ),
           ],
         }),
         new TableRow({
           children: [
-            cell([pText('Anggota', { bold: true, size: 24 })], { widthPct: 32 }),
+            cell([pText('Pendukung', { size: SIZE_BODY })], { widthTwips: idL }),
+            cell([pText(':', { size: SIZE_BODY, align: AlignmentType.CENTER })], {
+              widthTwips: idColon,
+              margins: { top: 30, bottom: 30, left: 20, right: 20 },
+            }),
             cell(
-              doc.dosenPengampu.anggota.length > 0
-                ? doc.dosenPengampu.anggota.map((a, i) => pText(`${i + 1}. ${a}`, { size: 24 }))
-                : [pText('-', { size: 24 })],
-              { widthPct: 68 },
+              doc.pustaka.pendukung.length > 0
+                ? doc.pustaka.pendukung.map((p, i) =>
+                    pText(`${i + 1}. ${p.kode ? `[${p.kode}] ` : ''}${p.referensi}`, {
+                      size: SIZE_BODY,
+                      spaceBefore: 10,
+                      spaceAfter: 15,
+                    }),
+                  )
+                : [pText('-', { size: SIZE_BODY })],
+              { widthTwips: idVal },
             ),
           ],
         }),
@@ -381,57 +775,35 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
     }),
   );
 
-  // D. Pustaka
-  children.push(sectionTitle('D. PUSTAKA'));
-  children.push(
-    new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
-      rows: [
-        new TableRow({
-          children: [
-            cell([pText('Utama', { bold: true, size: 24 })], { widthPct: 20 }),
-            cell(
-              doc.pustaka.utama.map((p, i) =>
-                pText(`${i + 1}. [${p.kode}] ${p.referensi}`, { size: 24, spaceAfter: 20 }),
-              ),
-              { widthPct: 80 },
-            ),
-          ],
-        }),
-        new TableRow({
-          children: [
-            cell([pText('Pendukung', { bold: true, size: 24 })], { widthPct: 20 }),
-            cell(
-              doc.pustaka.pendukung.map((p, i) =>
-                pText(`${i + 1}. [${p.kode}] ${p.referensi}`, { size: 24, spaceAfter: 20 }),
-              ),
-              { widthPct: 80 },
-            ),
-          ],
-        }),
-      ],
-    }),
+  // E. PENILAIAN
+  out.push(sectionTitle('E. PENILAIAN'));
+  const penCount = Math.max(1, doc.penilaian.length);
+  const penColWidths = colWidthsFromPcts(
+    PORTRAIT_CONTENT_WIDTH,
+    doc.penilaian.map((_, i) => (i === penCount - 1 ? 100 - Math.floor(100 / penCount) * (penCount - 1) : Math.floor(100 / penCount))),
   );
-
-  // E. Penilaian
-  children.push(sectionTitle('E. PENILAIAN'));
-  children.push(
+  const letters = 'abcdefghij';
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: penColWidths,
+      borders: TABLE_BORDERS_BLACK,
       rows: [
         new TableRow({
-          children: doc.penilaian.map((p) =>
+          cantSplit: true,
+          children: doc.penilaian.map((p, idx) =>
             cell(
               [
-                pText(`${p.komponen} : ${p.bobot}%`, {
-                  bold: true,
-                  size: 24,
-                  align: AlignmentType.CENTER,
-                }),
+                pRuns([
+                  tRun(`${letters[idx] ?? idx + 1}. `, { italics: true, size: SIZE_BODY }),
+                  tRun(`${p.komponen} `, {
+                    italics: /soft\s*skill/i.test(p.komponen),
+                    size: SIZE_BODY,
+                  }),
+                  tRun(`: ${p.bobot}%`, { bold: true, size: SIZE_BODY }),
+                ]),
               ],
-              { widthPct: Math.floor(100 / Math.max(1, doc.penilaian.length)) },
+              { widthTwips: penColWidths[idx] },
             ),
           ),
         }),
@@ -439,25 +811,56 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
     }),
   );
 
-  // F. Jadwal Konsultasi
-  children.push(sectionTitle('F. JADWAL KONSULTASI'));
-  children.push(
+  // F. JADWAL KONSULTASI
+  out.push(sectionTitle('F. JADWAL KONSULTASI'));
+  const jkWidth = Math.floor(PORTRAIT_CONTENT_WIDTH * 0.42);
+  const [jk1, jk2] = colWidthsFromPcts(jkWidth, [50, 50]);
+  out.push(
     new Table({
-      width: { size: 50, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: jkWidth, type: WidthType.DXA },
+      columnWidths: [jk1, jk2],
+      borders: TABLE_BORDERS_BLACK,
       rows: [
         new TableRow({
+          tableHeader: true,
           children: [
-            cell([pText('Hari', { bold: true, size: 24 })], { widthPct: 50, shading: 'D1FAE5' }),
-            cell([pText('Jam', { bold: true, size: 24 })], { widthPct: 50, shading: 'D1FAE5' }),
+            cell([pText('Hari', { bold: true, size: SIZE_BODY, align: AlignmentType.CENTER })], {
+              widthTwips: jk1,
+              shading: GREEN_HEADER,
+            }),
+            cell([pText('Jam', { bold: true, size: SIZE_BODY, align: AlignmentType.CENTER })], {
+              widthTwips: jk2,
+              shading: GREEN_HEADER,
+            }),
           ],
         }),
         ...doc.jadwalKonsultasi.map(
           (jk) =>
             new TableRow({
+              cantSplit: true,
               children: [
-                cell([pText(jk.hari, { size: 24 })], { widthPct: 50 }),
-                cell([pText(jk.jam, { size: 24 })], { widthPct: 50 }),
+                cell(
+                  [
+                    pText(jk.hari, {
+                      bold: true,
+                      underline: true,
+                      size: SIZE_BODY,
+                      align: AlignmentType.CENTER,
+                    }),
+                  ],
+                  { widthTwips: jk1 },
+                ),
+                cell(
+                  [
+                    pText(jk.jam, {
+                      bold: true,
+                      underline: true,
+                      size: SIZE_BODY,
+                      align: AlignmentType.CENTER,
+                    }),
+                  ],
+                  { widthTwips: jk2 },
+                ),
               ],
             }),
         ),
@@ -465,18 +868,22 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
     }),
   );
 
-  // G. Sanksi
-  children.push(sectionTitle('G. SANKSI'));
-  children.push(
+  // G. SANKSI
+  out.push(sectionTitle('G. SANKSI'));
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: [PORTRAIT_CONTENT_WIDTH],
+      borders: TABLE_BORDERS_BLACK,
       rows: [
         new TableRow({
+          cantSplit: true,
           children: [
             cell(
-              doc.sanksi.map((s, idx) => pText(`${idx + 1}. ${s}`, { size: 24, spaceAfter: 20 })),
-              { widthPct: 100 },
+              doc.sanksi.map((s, idx) =>
+                pText(`${idx + 1}.  ${s}`, { size: SIZE_BODY, spaceBefore: 10, spaceAfter: 20 }),
+              ),
+              { widthTwips: PORTRAIT_CONTENT_WIDTH },
             ),
           ],
         }),
@@ -484,166 +891,424 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
     }),
   );
 
-  // H. Tabel Kuliah
-  children.push(new Paragraph({ children: [new PageBreak()] }));
-  children.push(sectionTitle('H. TABEL KULIAH, POKOK BAHASAN DAN TUGAS MEMBACA'));
-  children.push(
+  // H. TABEL KULIAH, POKOK BAHASAN DAN TUGAS MEMBACA
+  out.push(new Paragraph({ children: [new PageBreak()] }));
+  out.push(sectionTitle('H. TABEL KULIAH, POKOK BAHASAN DAN TUGAS MEMBACA'));
+  const [tk1, tk2, tk3, tk4] = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [12, 44, 24, 20]);
+  const soalSpans = computeKuliahSoalSpans(doc.tabelKuliah);
+
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: [tk1, tk2, tk3, tk4],
+      borders: TABLE_BORDERS_BLACK,
       rows: [
         new TableRow({
+          tableHeader: true,
           children: [
-            cell([pText('Pertemuan Ke-', { bold: true, size: 24, align: AlignmentType.CENTER })], {
-              widthPct: 14,
-              shading: 'D1FAE5',
-            }),
-            cell([pText('POKOK BAHASAN', { bold: true, size: 24 })], {
-              widthPct: 44,
-              shading: 'D1FAE5',
-            }),
-            cell([pText('Tugas Membaca', { bold: true, size: 24 })], {
-              widthPct: 28,
-              shading: 'D1FAE5',
-            }),
-            cell([pText('Soal', { bold: true, size: 24, align: AlignmentType.CENTER })], {
-              widthPct: 14,
-              shading: 'D1FAE5',
+            cell(
+              [
+                pText('Pertemuan', {
+                  bold: true,
+                  size: SIZE_SMALL,
+                  align: AlignmentType.CENTER,
+                  spaceAfter: 5,
+                }),
+                pText('Ke-', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER }),
+              ],
+              { widthTwips: tk1, rowSpan: 2, shading: GREEN_HEADER, vAlign: 'center' },
+            ),
+            cell(
+              [
+                pText('POKOK', {
+                  bold: true,
+                  size: SIZE_SMALL,
+                  align: AlignmentType.CENTER,
+                  spaceAfter: 5,
+                }),
+                pText('BAHASAN', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER }),
+              ],
+              { widthTwips: tk2, rowSpan: 2, shading: GREEN_HEADER, vAlign: 'center' },
+            ),
+            cell([pText('TUGAS', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+              widthTwips: tk3 + tk4,
+              colSpan: 2,
+              shading: GREEN_HEADER,
+              vAlign: 'center',
             }),
           ],
         }),
-        ...doc.tabelKuliah.map((row) =>
-          row.tipe !== 'kuliah'
-            ? new TableRow({
-                children: [
-                  cell(
-                    [
-                      pText(`${row.pertemuanKe}. ${row.pokokBahasan}`, {
-                        bold: true,
-                        size: 24,
-                        align: AlignmentType.CENTER,
-                      }),
-                    ],
-                    { colSpan: 4, shading: 'F1F5F9' },
-                  ),
-                ],
-              })
-            : new TableRow({
-                children: [
-                  cell([pText(row.pertemuanKe, { size: 24, align: AlignmentType.CENTER })], {
-                    widthPct: 14,
-                  }),
-                  cell([pText(row.pokokBahasan, { size: 24 })], { widthPct: 44 }),
-                  cell([pText(row.tugasMembaca, { size: 24 })], { widthPct: 28 }),
-                  cell([pText(row.soal, { size: 24, align: AlignmentType.CENTER })], {
-                    widthPct: 14,
-                  }),
-                ],
-              }),
-        ),
+        new TableRow({
+          tableHeader: true,
+          children: [
+            cell(
+              [pText('Membaca *', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+              { widthTwips: tk3, shading: GREEN_HEADER, vAlign: 'center' },
+            ),
+            cell([pText('Soal', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+              widthTwips: tk4,
+              shading: GREEN_HEADER,
+              vAlign: 'center',
+            }),
+          ],
+        }),
+        ...doc.tabelKuliah.map((row, idx) => {
+          if (row.tipe !== 'kuliah') {
+            return new TableRow({
+              cantSplit: true,
+              children: [
+                cell(
+                  [
+                    pText(`${row.pertemuanKe}. ${row.pokokBahasan}`, {
+                      bold: true,
+                      size: SIZE_SMALL,
+                      align: AlignmentType.CENTER,
+                    }),
+                  ],
+                  { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 4 },
+                ),
+              ],
+            });
+          }
+          const rowCells: TableCell[] = [
+            cell(
+              [pText(row.pertemuanKe, { size: SIZE_SMALL, align: AlignmentType.CENTER })],
+              { widthTwips: tk1 },
+            ),
+            cell([pText(row.pokokBahasan, { size: SIZE_SMALL })], { widthTwips: tk2 }),
+            cell([pText(row.tugasMembaca, { size: SIZE_SMALL })], { widthTwips: tk3 }),
+          ];
+          if (soalSpans[idx] > 0) {
+            rowCells.push(
+              cell(
+                [pText(row.soal, { size: SIZE_SMALL, align: AlignmentType.CENTER })],
+                { widthTwips: tk4, rowSpan: soalSpans[idx] },
+              ),
+            );
+          }
+          return new TableRow({ cantSplit: true, children: rowCells });
+        }),
       ],
     }),
   );
 
-  // I. Satuan Acara Pengajaran
-  children.push(new Paragraph({ children: [new PageBreak()] }));
-  children.push(sectionTitle('I. SATUAN ACARA PENGAJARAN (SAP)'));
-  for (const group of doc.sapGroups) {
-    children.push(pText(`Pokok Bahasan: ${group.pokokBahasan}`, { bold: true, size: 24, spaceBefore: 120 }));
-    group.capaianPembelajaran.forEach((cp, idx) => {
-      children.push(pText(`${idx + 1}. ${cp}`, { size: 24, spaceAfter: 20 }));
+  out.push(
+    pText(
+      'Ket*: Dapat diisi lebih dari 1 sesuai dengan kebutuhan, dimana pilihan sesuai dengan banyaknya pustaka yang dicantumkan pada Bagian C.',
+      { italics: true, size: SIZE_SMALL, spaceBefore: 80, spaceAfter: 40 },
+    ),
+  );
+
+  return out;
+}
+
+function buildSectionLandscapeSap(doc: RpsDocument): (Paragraph | Table)[] {
+  const out: (Paragraph | Table)[] = [];
+  const subCpmkByKode = new Map(doc.subCpmkList.map((s) => [s.kode.trim(), s]));
+  const sapWidths = colWidthsFromPcts(LANDSCAPE_CONTENT_WIDTH, [
+    6, 15, 18, 14, 13, 10, 6, 12, 6,
+  ]);
+  const [wNo, wSub, wInd, wBtk, wLur, wDar, wWkt, wMat, wBob] = sapWidths;
+
+  const sapGroupBlock = (group: SapGroup, index: number) => {
+    if (index > 0) {
+      out.push(new Paragraph({ children: [new PageBreak()] }));
+    }
+    if (index === 0) {
+      out.push(sectionTitle('I. SATUAN ACARA PENGAJARAN'));
+    }
+
+    out.push(
+      pRuns(
+        [
+          tRun('Pokok Bahasan            : ', { bold: true, size: SIZE_BODY }),
+          tRun(group.pokokBahasan, { size: SIZE_BODY }),
+        ],
+        { spaceBefore: 20, spaceAfter: 20 },
+      ),
+    );
+    out.push(pText('Capaian Pembelajaran  :', { bold: true, size: SIZE_BODY, spaceBefore: 10, spaceAfter: 20 }));
+    group.capaianPembelajaran.forEach((cp, i) => {
+      out.push(pText(`${i + 1}.  ${cp}`, { size: SIZE_BODY, spaceBefore: 5, spaceAfter: 15 }));
     });
-    children.push(
+    out.push(pText('', { size: 10, spaceBefore: 20, spaceAfter: 20 }));
+
+    out.push(
       new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        borders: TABLE_BORDERS,
+        width: { size: LANDSCAPE_CONTENT_WIDTH, type: WidthType.DXA },
+        columnWidths: sapWidths,
+        borders: TABLE_BORDERS_BLACK,
         rows: [
           new TableRow({
+            tableHeader: true,
             children: [
-              cell([pText('No.', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 7, shading: 'FDE68A' }),
-              cell([pText('Sub-CPMK', { bold: true, size: 24 })], { widthPct: 14, shading: 'FDE68A' }),
-              cell([pText('Indikator & Kriteria', { bold: true, size: 24 })], { widthPct: 28, shading: 'FDE68A' }),
-              cell([pText('Luring / Daring', { bold: true, size: 24 })], { widthPct: 20, shading: 'FDE68A' }),
-              cell([pText('Waktu', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 9, shading: 'FDE68A' }),
-              cell([pText('Materi & Rujukan', { bold: true, size: 24 })], { widthPct: 15, shading: 'FDE68A' }),
-              cell([pText('Bobot', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 7, shading: 'FDE68A' }),
+              cell(
+                [
+                  pText('No.', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                  pText('Pertemuan', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER }),
+                ],
+                { widthTwips: wNo, rowSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [
+                  pText('Sub-CPMK', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                  pText('(Kemampuan akhir tiap tahapan belajar)', {
+                    size: SIZE_SAP,
+                    align: AlignmentType.CENTER,
+                  }),
+                ],
+                { widthTwips: wSub, rowSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [pText('Penilaian', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER })],
+                { widthTwips: wInd + wBtk, colSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [
+                  pText('Bentuk Pembelajaran, Metode Pembelajaran,', {
+                    bold: true,
+                    size: SIZE_SAP,
+                    align: AlignmentType.CENTER,
+                    spaceAfter: 5,
+                  }),
+                  pText('Penugasan Mahasiswa', {
+                    bold: true,
+                    size: SIZE_SAP,
+                    align: AlignmentType.CENTER,
+                  }),
+                ],
+                { widthTwips: wLur + wDar, colSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [
+                  pText('Alokasi', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                  pText('Waktu', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER }),
+                ],
+                { widthTwips: wWkt, rowSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [
+                  pText('Materi Pembelajaran', {
+                    bold: true,
+                    size: SIZE_SAP,
+                    align: AlignmentType.CENTER,
+                    spaceAfter: 5,
+                  }),
+                  pText('[Rujukan]', {
+                    bold: true,
+                    size: SIZE_SAP,
+                    color: BLUE_TEXT,
+                    align: AlignmentType.CENTER,
+                  }),
+                ],
+                { widthTwips: wMat, rowSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [
+                  pText('Bobot', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                  pText('Penilaian', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                  pText('(%)', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER }),
+                ],
+                { widthTwips: wBob, rowSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
             ],
           }),
-          ...group.pertemuan.map(
-            (p) =>
-              new TableRow({
-                children: [
-                  cell([pText(p.nomorPertemuan, { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 7 }),
-                  cell([pText(p.subCpmkList.join(', '), { size: 24 })], { widthPct: 14 }),
-                  cell(
-                    [
-                      pText('Indikator:', { bold: true, size: 24, spaceAfter: 10 }),
-                      ...p.indikator.filter(Boolean).map((i) => pText(`• ${i}`, { size: 24, spaceAfter: 10 })),
-                      pText('Kriteria:', { bold: true, size: 24, spaceBefore: 30, spaceAfter: 10 }),
-                      ...p.kriteriaPenilaian.filter(Boolean).map((k) => pText(`• ${k}`, { size: 24, spaceAfter: 10 })),
-                    ],
-                    { widthPct: 28 },
-                  ),
-                  cell(
-                    [
-                      pText(`Luring: ${p.luringBentuk} (${p.luringMetode})`, { size: 24, spaceAfter: 20 }),
-                      pText(`Penugasan: ${p.luringPenugasan}`, { size: 24, spaceAfter: 20 }),
-                      ...(p.daringBentuk !== '-' ? [pText(`Daring: ${p.daringBentuk}`, { size: 24 })] : []),
-                    ],
-                    { widthPct: 20 },
-                  ),
-                  cell([pText(p.alokasiWaktu, { size: 24, align: AlignmentType.CENTER })], { widthPct: 9 }),
-                  cell(
-                    [
-                      ...p.materiPembelajaran.filter(Boolean).map((m, i) => pText(`${i + 1}. ${m}`, { size: 24, spaceAfter: 10 })),
-                      pText(`Rujukan: ${p.rujukan}`, { bold: true, size: 24, spaceBefore: 20 }),
-                    ],
-                    { widthPct: 15 },
-                  ),
-                  cell([pText(`${p.bobotPenilaian}%`, { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 7 }),
-                ],
+          new TableRow({
+            tableHeader: true,
+            children: [
+              cell([pText('Indikator', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER })], {
+                widthTwips: wInd,
+                shading: GOLD_HEADER,
+                vAlign: 'center',
               }),
-          ),
+              cell(
+                [pText('Bentuk & Kriteria', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER })],
+                { widthTwips: wBtk, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [
+                  pRuns(
+                    [
+                      tRun('Luring ', { bold: true, size: SIZE_SAP }),
+                      tRun('(Offline)', { bold: true, italics: true, size: SIZE_SAP }),
+                    ],
+                    { align: AlignmentType.CENTER },
+                  ),
+                ],
+                { widthTwips: wLur, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+              cell(
+                [
+                  pRuns(
+                    [
+                      tRun('Daring ', { bold: true, size: SIZE_SAP }),
+                      tRun('(Online)', { bold: true, italics: true, size: SIZE_SAP }),
+                    ],
+                    { align: AlignmentType.CENTER },
+                  ),
+                ],
+                { widthTwips: wDar, shading: GOLD_HEADER, vAlign: 'center' },
+              ),
+            ],
+          }),
+          new TableRow({
+            tableHeader: true,
+            children: sapWidths.map((w, colIdx) =>
+              cell(
+                [pText(`(${colIdx + 1})`, { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER })],
+                {
+                  widthTwips: w,
+                  shading: GOLD_HEADER,
+                  vAlign: 'center',
+                  margins: { top: 20, bottom: 20, left: 40, right: 40 },
+                },
+              ),
+            ),
+          }),
+          ...group.pertemuan.map((p) => {
+            const subParas = p.subCpmkList.map((subKode, i) => {
+              const found = subCpmkByKode.get(subKode.trim());
+              return pText(`${i + 1}. [${subKode}] ${found?.deskripsi || ''}`, {
+                size: SIZE_SAP,
+                spaceAfter: 20,
+              });
+            });
+
+            const indikatorParas = p.indikator
+              .filter(Boolean)
+              .map((ind, i) => pText(`${i + 1}. ${ind}`, { size: SIZE_SAP, spaceAfter: 15 }));
+
+            const bentukKriteriaParas: Paragraph[] = [
+              pText('Bentuk:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 10 }),
+              ...p.bentukPenilaian
+                .filter(Boolean)
+                .map((bp, i) => pText(`${i + 1}. ${bp}`, { size: SIZE_SAP, spaceAfter: 10 })),
+              pText('Kriteria:', {
+                bold: true,
+                color: BLUE_TEXT,
+                size: SIZE_SAP,
+                spaceBefore: 35,
+                spaceAfter: 10,
+              }),
+              ...p.kriteriaPenilaian
+                .filter(Boolean)
+                .map((kr, i) => pText(`${i + 1}. ${kr}`, { size: SIZE_SAP, spaceAfter: 10 })),
+            ];
+
+            const luringParas: Paragraph[] = [
+              pText('Bentuk Pembelajaran:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 5 }),
+              pText(p.luringBentuk || '-', { bold: true, size: SIZE_SAP, spaceAfter: 25 }),
+              pText('Metode Pembelajaran:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 5 }),
+              pText(p.luringMetode || '-', { bold: true, size: SIZE_SAP, spaceAfter: 25 }),
+              pText('Penugasan:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 5 }),
+              pText(p.luringPenugasan || '-', { bold: true, size: SIZE_SAP }),
+            ];
+
+            const daringParas: Paragraph[] = [
+              pText('Bentuk Pembelajaran:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 5 }),
+              pText(p.daringBentuk || '-', { size: SIZE_SAP, spaceAfter: 25 }),
+              pText('Metode Pembelajaran:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 5 }),
+              pText(p.daringMetode || '-', { size: SIZE_SAP, spaceAfter: 25 }),
+              pText('Penugasan:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 5 }),
+              pText(p.daringPenugasan || '-', { size: SIZE_SAP }),
+            ];
+
+            const materiItems = p.materiPembelajaran.filter(Boolean);
+            const materiParas: Paragraph[] = [
+              pText('Materi Pembelajaran:', { bold: true, color: BLUE_TEXT, size: SIZE_SAP, spaceAfter: 10 }),
+              ...(materiItems.length === 1 && materiItems[0] === '-'
+                ? [pText('-', { size: SIZE_SAP, spaceAfter: 25 })]
+                : materiItems.map((m, i) =>
+                    pText(`${i + 1}. ${m}`, { size: SIZE_SAP, spaceAfter: 10 }),
+                  )),
+              pText('Rujukan:', {
+                bold: true,
+                color: BLUE_TEXT,
+                size: SIZE_SAP,
+                spaceBefore: 25,
+                spaceAfter: 5,
+              }),
+              pText(p.rujukan || '-', { size: SIZE_SAP }),
+            ];
+
+            return new TableRow({
+              cantSplit: true,
+              children: [
+                cell([pText(p.nomorPertemuan, { size: SIZE_SAP, align: AlignmentType.CENTER })], {
+                  widthTwips: wNo,
+                }),
+                cell(subParas.length > 0 ? subParas : [pText('-', { size: SIZE_SAP })], {
+                  widthTwips: wSub,
+                }),
+                cell(
+                  indikatorParas.length > 0 ? indikatorParas : [pText('-', { size: SIZE_SAP })],
+                  { widthTwips: wInd },
+                ),
+                cell(bentukKriteriaParas, { widthTwips: wBtk }),
+                cell(luringParas, { widthTwips: wLur }),
+                cell(daringParas, { widthTwips: wDar }),
+                cell([pText(p.alokasiWaktu, { size: SIZE_SAP, align: AlignmentType.CENTER })], {
+                  widthTwips: wWkt,
+                }),
+                cell(materiParas, { widthTwips: wMat }),
+                cell(
+                  [pText(`${p.bobotPenilaian}%`, { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER })],
+                  { widthTwips: wBob },
+                ),
+              ],
+            });
+          }),
         ],
       }),
     );
-  }
+  };
 
-  // Pengesahan
-  children.push(sectionTitle('LEMBAR PENGESAHAN'));
+  doc.sapGroups.forEach((group, idx) => sapGroupBlock(group, idx));
+
+  // Pengesahan on its own landscape page
+  out.push(new Paragraph({ children: [new PageBreak()] }));
+  const signWidths = colWidthsFromPcts(LANDSCAPE_CONTENT_WIDTH, [25, 25, 25, 25]);
   const signList = [
     { label: 'Disiapkan Oleh,', person: doc.pengesahan.disiapkan },
     { label: 'Diperiksa Oleh,', person: doc.pengesahan.diperiksa },
     { label: 'Disetujui Oleh,', person: doc.pengesahan.disetujui },
     { label: 'Disahkan Oleh,', person: doc.pengesahan.disahkan },
   ];
-  children.push(
+
+  out.push(
     new Table({
-      width: { size: 100, type: WidthType.PERCENTAGE },
-      borders: TABLE_BORDERS,
+      width: { size: LANDSCAPE_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: signWidths,
+      borders: TABLE_BORDERS_BLACK,
       rows: [
         new TableRow({
-          children: signList.map((s) =>
-            cell([pText(s.label, { bold: true, size: 24, align: AlignmentType.CENTER })], {
-              widthPct: 25,
-              shading: 'D1FAE5',
+          cantSplit: true,
+          children: signList.map((s, idx) =>
+            cell([pText(s.label, { bold: true, size: SIZE_BODY, align: AlignmentType.CENTER })], {
+              widthTwips: signWidths[idx],
+              shading: GREEN_HEADER,
             }),
           ),
         }),
         new TableRow({
-          children: signList.map((s) =>
+          cantSplit: true,
+          children: signList.map((s, idx) =>
             cell(
               [
-                pText('', { spaceBefore: 240, spaceAfter: 240 }),
+                pText('', { spaceBefore: 360, spaceAfter: 360 }),
                 pText(s.person.nama || '-', {
                   bold: true,
                   underline: true,
-                  size: 24,
+                  size: SIZE_BODY,
+                  align: AlignmentType.CENTER,
+                  spaceAfter: 15,
+                }),
+                pText(s.person.jabatan, {
+                  size: SIZE_BODY,
                   align: AlignmentType.CENTER,
                 }),
-                pText(s.person.jabatan, { size: 24, align: AlignmentType.CENTER }),
               ],
-              { widthPct: 25, vAlign: 'bottom' },
+              { widthTwips: signWidths[idx], vAlign: 'bottom' },
             ),
           ),
         }),
@@ -651,95 +1316,344 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
     }),
   );
 
-  // Rencana Tugas
+  return out;
+}
+
+function buildTugasMappingTableRows(
+  rows: TugasPemetaanRow[],
+  widths: [number, number, number, number, number],
+): TableRow[] {
+  const [tw1, tw2, tw3, tw4, tw5] = widths;
+  const cpmkSpans = computeConsecutiveSpans(rows.map((r) => r.cpmk.trim()));
+  const cplSpans = computeConsecutiveSpans(rows.map((r) => `${r.cpmk.trim()}::${r.cpl.trim()}`));
+  const kriteriaSpans = computeConsecutiveSpans(
+    rows.map((r) => `${r.cpmk.trim()}::${r.kriteria.trim()}`),
+  );
+
+  return rows.map((row, idx) => {
+    const rowCells: TableCell[] = [];
+    if (cpmkSpans[idx] > 0) {
+      rowCells.push(
+        cell([pText(row.cpmk, { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+          widthTwips: tw1,
+          rowSpan: cpmkSpans[idx],
+          vAlign: 'center',
+        }),
+      );
+    }
+    rowCells.push(
+      cell([pText(row.subCpmk, { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+        widthTwips: tw2,
+        vAlign: 'center',
+      }),
+    );
+    if (cplSpans[idx] > 0) {
+      rowCells.push(
+        cell([pText(row.cpl, { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+          widthTwips: tw3,
+          rowSpan: cplSpans[idx],
+          vAlign: 'center',
+        }),
+      );
+    }
+    rowCells.push(
+      cell([pText(`${row.bobot}%`, { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+        widthTwips: tw4,
+        vAlign: 'center',
+      }),
+    );
+    if (kriteriaSpans[idx] > 0) {
+      rowCells.push(
+        cell([pRuns(buildTextWithRubrikLinks(row.kriteria, SIZE_SMALL))], {
+          widthTwips: tw5,
+          rowSpan: kriteriaSpans[idx],
+          vAlign: 'top',
+        }),
+      );
+    }
+    return new TableRow({ cantSplit: true, children: rowCells });
+  });
+}
+
+function buildSectionPortraitTugasRubrikLampiran(doc: RpsDocument): (Paragraph | Table)[] {
+  const out: (Paragraph | Table)[] = [];
+
+  // RENCANA TUGAS DAN PENILAIAN
   if (doc.rencanaTugas.length > 0) {
-    children.push(new Paragraph({ children: [new PageBreak()] }));
-    children.push(sectionTitle('RENCANA TUGAS DAN PENILAIAN'));
+    out.push(sectionTitle('RENCANA TUGAS DAN PENILAIAN'));
+    const [tw1, tw2, tw3, tw4, tw5] = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [
+      13, 17, 10, 12, 48,
+    ]);
+
     for (const tugas of doc.rencanaTugas) {
-      children.push(pText('', { spaceBefore: 40, spaceAfter: 20 }));
-      children.push(
-        new Table({
-          width: { size: 100, type: WidthType.PERCENTAGE },
-          borders: TABLE_BORDERS,
-          rows: [
-            new TableRow({
-              children: [
-                cell([pText(tugas.judul, { bold: true, size: 24 })], { colSpan: 3, shading: 'FCD34D' }),
-                cell([pText(tugas.pertemuanKe, { bold: true, size: 24 })], { colSpan: 2, shading: 'FCD34D' }),
-              ],
+      out.push(pText('', { size: 10, spaceBefore: 40, spaceAfter: 30 }));
+      const tableRows: TableRow[] = [
+        new TableRow({
+          cantSplit: true,
+          children: [
+            cell([pText(tugas.judul, { bold: true, size: SIZE_SMALL })], {
+              widthTwips: tw1 + tw2 + tw3,
+              colSpan: 3,
+              shading: TUGAS_BAR,
             }),
-            new TableRow({
-              children: [
-                cell([pText('CPMK', { bold: true, size: 24 })], { widthPct: 16, shading: 'FEF3C7' }),
-                cell([pText('Sub-CPMK', { bold: true, size: 24 })], { widthPct: 18, shading: 'FEF3C7' }),
-                cell([pText('CPL', { bold: true, size: 24 })], { widthPct: 12, shading: 'FEF3C7' }),
-                cell([pText('Bobot', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 12, shading: 'FEF3C7' }),
-                cell([pText('Kriteria Penilaian', { bold: true, size: 24 })], { widthPct: 42, shading: 'FEF3C7' }),
-              ],
-            }),
-            ...[...tugas.pemetaanCpmk, ...tugas.pemetaanSoftSkill].map(
-              (row) =>
-                new TableRow({
-                  children: [
-                    cell([pText(row.cpmk, { size: 24 })], { widthPct: 16 }),
-                    cell([pText(row.subCpmk, { size: 24 })], { widthPct: 18 }),
-                    cell([pText(row.cpl, { size: 24 })], { widthPct: 12 }),
-                    cell([pText(`${row.bobot}%`, { size: 24, align: AlignmentType.CENTER })], { widthPct: 12 }),
-                    cell([pText(row.kriteria, { size: 24 })], { widthPct: 42 }),
-                  ],
-                }),
-            ),
-            new TableRow({
-              children: [
-                cell([pText('Deskripsi Tugas', { bold: true, size: 24 })], { colSpan: 5, shading: 'FEF3C7' }),
-              ],
-            }),
-            new TableRow({
-              children: [
-                cell(
-                  tugas.deskripsiTugas.map((d, i) => pText(`${i + 1}. ${d}`, { size: 24, spaceAfter: 20 })),
-                  { colSpan: 5 },
-                ),
-              ],
+            cell([pText(tugas.pertemuanKe, { bold: true, size: SIZE_SMALL })], {
+              widthTwips: tw4 + tw5,
+              colSpan: 2,
+              shading: TUGAS_BAR,
             }),
           ],
+        }),
+        new TableRow({
+          cantSplit: true,
+          children: [
+            cell([pText('Capaian Pembelajaran Mata Kuliah', { bold: true, size: SIZE_SMALL })], {
+              widthTwips: PORTRAIT_CONTENT_WIDTH,
+              colSpan: 5,
+              shading: TUGAS_SUBHEADER,
+            }),
+          ],
+        }),
+        new TableRow({
+          cantSplit: true,
+          children: [
+            cell([pText('CPMK', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+              widthTwips: tw1,
+            }),
+            cell([pText('Sub-CPMK', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+              widthTwips: tw2,
+            }),
+            cell([pText('CPL', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+              widthTwips: tw3,
+            }),
+            cell(
+              [pText('Bobot Nilai*', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+              { widthTwips: tw4 },
+            ),
+            cell(
+              [
+                pText('Kriteria Penilaian', {
+                  bold: true,
+                  size: SIZE_SMALL,
+                  align: AlignmentType.CENTER,
+                }),
+              ],
+              { widthTwips: tw5 },
+            ),
+          ],
+        }),
+        ...buildTugasMappingTableRows(tugas.pemetaanCpmk, [tw1, tw2, tw3, tw4, tw5]),
+      ];
+
+      if (tugas.pemetaanSoftSkill.length > 0) {
+        tableRows.push(
+          new TableRow({
+            cantSplit: true,
+            children: [
+              cell(
+                [
+                  pRuns([
+                    tRun('Soft Skill ', { bold: true, italics: true, size: SIZE_SMALL }),
+                    tRun('Kecirian MDP yang menyertai', { bold: true, size: SIZE_SMALL }),
+                  ]),
+                ],
+                { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 5 },
+              ),
+            ],
+          }),
+          new TableRow({
+            cantSplit: true,
+            children: [
+              cell([pText('CPMK', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                widthTwips: tw1,
+              }),
+              cell([pText('Sub-CPMK', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                widthTwips: tw2,
+              }),
+              cell([pText('CPL', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                widthTwips: tw3,
+              }),
+              cell(
+                [pText('Bobot Nilai*', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+                { widthTwips: tw4 },
+              ),
+              cell(
+                [
+                  pText('Kriteria Penilaian', {
+                    bold: true,
+                    size: SIZE_SMALL,
+                    align: AlignmentType.CENTER,
+                  }),
+                ],
+                { widthTwips: tw5 },
+              ),
+            ],
+          }),
+          ...buildTugasMappingTableRows(tugas.pemetaanSoftSkill, [tw1, tw2, tw3, tw4, tw5]),
+        );
+      }
+
+      tableRows.push(
+        new TableRow({
+          cantSplit: true,
+          children: [
+            cell(
+              [
+                pText('Keterangan:', {
+                  italics: true,
+                  size: SIZE_SAP,
+                  align: AlignmentType.RIGHT,
+                  spaceAfter: 5,
+                }),
+                pText('Bobot nilai dari 100% penilaian mata kuliah ini *', {
+                  italics: true,
+                  size: SIZE_SAP,
+                  align: AlignmentType.RIGHT,
+                }),
+              ],
+              { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 5 },
+            ),
+          ],
+        }),
+        new TableRow({
+          cantSplit: true,
+          children: [
+            cell([pText('Deskripsi Tugas', { bold: true, size: SIZE_SMALL })], {
+              widthTwips: PORTRAIT_CONTENT_WIDTH,
+              colSpan: 5,
+              shading: TUGAS_SUBHEADER,
+            }),
+          ],
+        }),
+        new TableRow({
+          children: [
+            cell(
+              tugas.deskripsiTugas.map((d, i) =>
+                pText(`${i + 1}.  ${d}`, { size: SIZE_SMALL, spaceBefore: 10, spaceAfter: 15 }),
+              ),
+              { widthTwips: PORTRAIT_CONTENT_WIDTH, colSpan: 5 },
+            ),
+          ],
+        }),
+      );
+
+      out.push(
+        new Table({
+          width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+          columnWidths: [tw1, tw2, tw3, tw4, tw5],
+          borders: TABLE_BORDERS_BLACK,
+          rows: tableRows,
         }),
       );
     }
   }
 
-  // Instrumen Penilaian Rubrik R1-R8
+  // INSTRUMEN PENILAIAN (Tabel R1 - R8)
   if (doc.rubrikPenilaian.length > 0) {
-    children.push(new Paragraph({ children: [new PageBreak()] }));
-    children.push(sectionTitle('INSTRUMEN PENILAIAN (RUBRIK)'));
+    if (doc.rencanaTugas.length > 0) {
+      out.push(new Paragraph({ children: [new PageBreak()] }));
+    }
+    out.push(sectionTitle('INSTRUMEN PENILAIAN', true));
+
     for (const rubrik of doc.rubrikPenilaian) {
-      children.push(pText(`${rubrik.kode} — ${rubrik.judul}`, { bold: true, size: 24, spaceBefore: 100 }));
+      out.push(
+        pText(`${rubrik.kode} ${rubrik.judul}`, {
+          bold: true,
+          size: SIZE_BODY,
+          spaceBefore: 100,
+          spaceAfter: 40,
+        }),
+      );
+
       if (rubrik.tipe === 'checklist-4' && rubrik.itemsChecklist) {
-        children.push(
+        const wChecklist = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [6, 50, 11, 11, 11, 11]);
+        const [wc1, wc2, wc3, wc4, wc5, wc6] = wChecklist;
+        out.push(
           new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: TABLE_BORDERS,
+            width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+            columnWidths: wChecklist,
+            borders: TABLE_BORDERS_BLACK,
             rows: [
               new TableRow({
+                tableHeader: true,
                 children: [
-                  cell([pText('No', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 8, shading: 'FDE68A' }),
-                  cell([pText('Aspek Penilaian', { bold: true, size: 24 })], { widthPct: 52, shading: 'FDE68A' }),
-                  cell([pText('1 (Jarang)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 10, shading: 'FDE68A' }),
-                  cell([pText('2 (Kadang)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 10, shading: 'FDE68A' }),
-                  cell([pText('3 (Sering)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 10, shading: 'FDE68A' }),
-                  cell([pText('4 (Selalu)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 10, shading: 'FDE68A' }),
+                  cell([pText('No', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                    widthTwips: wc1,
+                    rowSpan: 2,
+                    shading: GOLD_HEADER,
+                    vAlign: 'center',
+                  }),
+                  cell(
+                    [
+                      pText('Aspek Penilaian', {
+                        bold: true,
+                        size: SIZE_SMALL,
+                        align: AlignmentType.CENTER,
+                      }),
+                    ],
+                    { widthTwips: wc2, rowSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+                  ),
+                  cell(
+                    [
+                      pText('Skor Penilaian', {
+                        bold: true,
+                        size: SIZE_SMALL,
+                        align: AlignmentType.CENTER,
+                      }),
+                    ],
+                    { widthTwips: wc3 + wc4 + wc5 + wc6, colSpan: 4, shading: GOLD_HEADER },
+                  ),
+                ],
+              }),
+              new TableRow({
+                tableHeader: true,
+                children: [
+                  cell(
+                    [
+                      pText('(1)', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                      pText('Jarang dilakukan', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER }),
+                    ],
+                    { widthTwips: wc3, shading: GOLD_HEADER, vAlign: 'center' },
+                  ),
+                  cell(
+                    [
+                      pText('(2)', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                      pText('Kadang-kadang dilakukan', {
+                        bold: true,
+                        size: SIZE_SAP,
+                        align: AlignmentType.CENTER,
+                      }),
+                    ],
+                    { widthTwips: wc4, shading: GOLD_HEADER, vAlign: 'center' },
+                  ),
+                  cell(
+                    [
+                      pText('(3)', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                      pText('Sering dilakukan', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER }),
+                    ],
+                    { widthTwips: wc5, shading: GOLD_HEADER, vAlign: 'center' },
+                  ),
+                  cell(
+                    [
+                      pText('(4)', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER, spaceAfter: 5 }),
+                      pText('Selalu dilakukan', { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER }),
+                    ],
+                    { widthTwips: wc6, shading: GOLD_HEADER, vAlign: 'center' },
+                  ),
                 ],
               }),
               ...rubrik.itemsChecklist.map(
                 (item, i) =>
                   new TableRow({
+                    cantSplit: true,
                     children: [
-                      cell([pText(String(i + 1), { size: 24, align: AlignmentType.CENTER })], { widthPct: 8 }),
-                      cell([pText(item, { size: 24 })], { widthPct: 52 }),
-                      cell([pText('', { size: 24 })], { widthPct: 10 }),
-                      cell([pText('', { size: 24 })], { widthPct: 10 }),
-                      cell([pText('', { size: 24 })], { widthPct: 10 }),
-                      cell([pText('', { size: 24 })], { widthPct: 10 }),
+                      cell([pText(String(i + 1), { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                        widthTwips: wc1,
+                      }),
+                      cell([pText(item, { size: SIZE_SMALL })], { widthTwips: wc2 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wc3 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wc4 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wc5 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wc6 }),
                     ],
                   }),
               ),
@@ -747,44 +1661,81 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
           }),
         );
       } else if (rubrik.tipe === 'indikator-4' && rubrik.aspekIndikator) {
-        children.push(
+        const wInd = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [6, 22, 7, 65]);
+        const [wi1, wi2, wi3, wi4] = wInd;
+        out.push(
           new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: TABLE_BORDERS,
+            width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+            columnWidths: wInd,
+            borders: TABLE_BORDERS_BLACK,
             rows: [
               new TableRow({
+                tableHeader: true,
                 children: [
-                  cell([pText('No', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 7, shading: 'FDE68A' }),
-                  cell([pText('Aspek Penilaian', { bold: true, size: 24 })], { widthPct: 25, shading: 'FDE68A' }),
-                  cell([pText('Skor', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 8, shading: 'FDE68A' }),
-                  cell([pText('Indikator', { bold: true, size: 24 })], { widthPct: 60, shading: 'FDE68A' }),
+                  cell([pText('No.', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                    widthTwips: wi1,
+                    shading: GOLD_HEADER,
+                  }),
+                  cell(
+                    [
+                      pText('Aspek Penilaian', {
+                        bold: true,
+                        size: SIZE_SMALL,
+                        align: AlignmentType.CENTER,
+                      }),
+                    ],
+                    { widthTwips: wi2, shading: GOLD_HEADER },
+                  ),
+                  cell([pText('Skor', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                    widthTwips: wi3,
+                    shading: GOLD_HEADER,
+                  }),
+                  cell(
+                    [pText('Indikator', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+                    { widthTwips: wi4, shading: GOLD_HEADER },
+                  ),
                 ],
               }),
               ...rubrik.aspekIndikator.flatMap((asp, i) => [
                 new TableRow({
+                  cantSplit: true,
                   children: [
-                    cell([pText(String(i + 1), { size: 24, align: AlignmentType.CENTER })], { widthPct: 7, rowSpan: 4 }),
-                    cell([pText(asp.aspek, { bold: true, size: 24 })], { widthPct: 25, rowSpan: 4 }),
-                    cell([pText('4', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 8 }),
-                    cell([pText(asp.indikatorSkor4, { size: 24 })], { widthPct: 60 }),
+                    cell(
+                      [pText(String(i + 1), { size: SIZE_SMALL, align: AlignmentType.CENTER })],
+                      { widthTwips: wi1, rowSpan: 4 },
+                    ),
+                    cell([pText(asp.aspek, { size: SIZE_SMALL })], { widthTwips: wi2, rowSpan: 4 }),
+                    cell([pText('4', { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                      widthTwips: wi3,
+                    }),
+                    cell([pText(asp.indikatorSkor4, { size: SIZE_SMALL })], { widthTwips: wi4 }),
                   ],
                 }),
                 new TableRow({
+                  cantSplit: true,
                   children: [
-                    cell([pText('3', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 8 }),
-                    cell([pText(asp.indikatorSkor3, { size: 24 })], { widthPct: 60 }),
+                    cell([pText('3', { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                      widthTwips: wi3,
+                    }),
+                    cell([pText(asp.indikatorSkor3, { size: SIZE_SMALL })], { widthTwips: wi4 }),
                   ],
                 }),
                 new TableRow({
+                  cantSplit: true,
                   children: [
-                    cell([pText('2', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 8 }),
-                    cell([pText(asp.indikatorSkor2, { size: 24 })], { widthPct: 60 }),
+                    cell([pText('2', { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                      widthTwips: wi3,
+                    }),
+                    cell([pText(asp.indikatorSkor2, { size: SIZE_SMALL })], { widthTwips: wi4 }),
                   ],
                 }),
                 new TableRow({
+                  cantSplit: true,
                   children: [
-                    cell([pText('1', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 8 }),
-                    cell([pText(asp.indikatorSkor1, { size: 24 })], { widthPct: 60 }),
+                    cell([pText('1', { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                      widthTwips: wi3,
+                    }),
+                    cell([pText(asp.indikatorSkor1, { size: SIZE_SMALL })], { widthTwips: wi4 }),
                   ],
                 }),
               ]),
@@ -792,31 +1743,67 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
           }),
         );
       } else if (rubrik.tipe === 'matriks-5' && rubrik.aspekMatriks) {
-        children.push(
+        const wMat = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [40, 12, 12, 12, 12, 12]);
+        const [wm1, wm2, wm3, wm4, wm5, wm6] = wMat;
+        out.push(
           new Table({
-            width: { size: 100, type: WidthType.PERCENTAGE },
-            borders: TABLE_BORDERS,
+            width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+            columnWidths: wMat,
+            borders: TABLE_BORDERS_BLACK,
             rows: [
               new TableRow({
+                tableHeader: true,
                 children: [
-                  cell([pText('Aspek', { bold: true, size: 24 })], { widthPct: 35, shading: 'FDE68A' }),
-                  cell([pText('Sangat Kurang (0-20)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 13, shading: 'FDE68A' }),
-                  cell([pText('Kurang (21-40)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 13, shading: 'FDE68A' }),
-                  cell([pText('Cukup (41-60)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 13, shading: 'FDE68A' }),
-                  cell([pText('Baik (61-80)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 13, shading: 'FDE68A' }),
-                  cell([pText('Sangat Baik (81-100)', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 13, shading: 'FDE68A' }),
+                  cell(
+                    [pText('Aspek', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+                    { widthTwips: wm1, rowSpan: 2, shading: GOLD_HEADER, vAlign: 'center' },
+                  ),
+                  cell(
+                    [
+                      pText('Skala Penilaian', {
+                        bold: true,
+                        size: SIZE_SMALL,
+                        align: AlignmentType.CENTER,
+                      }),
+                    ],
+                    { widthTwips: wm2 + wm3 + wm4 + wm5 + wm6, colSpan: 5, shading: GOLD_HEADER },
+                  ),
                 ],
+              }),
+              new TableRow({
+                tableHeader: true,
+                children: [
+                  ['Sangat kurang', '(0-20)', wm2],
+                  ['Kurang', '(21-40)', wm3],
+                  ['Cukup', '(41-60)', wm4],
+                  ['Baik', '(61-80)', wm5],
+                  ['Sangat Baik', '(81-100)', wm6],
+                ].map(([label, range, w]) =>
+                  cell(
+                    [
+                      pText(String(label), {
+                        bold: true,
+                        size: SIZE_SAP,
+                        align: AlignmentType.CENTER,
+                        spaceAfter: 5,
+                      }),
+                      pText(String(range), { bold: true, size: SIZE_SAP, align: AlignmentType.CENTER }),
+                    ],
+                    { widthTwips: Number(w), shading: GOLD_HEADER, vAlign: 'center' },
+                  ),
+                ),
               }),
               ...rubrik.aspekMatriks.map(
                 (asp) =>
                   new TableRow({
+                    cantSplit: true,
                     children: [
-                      cell([pText(asp.aspek, { size: 24 })], { widthPct: 35 }),
-                      cell([pText('', { size: 24 })], { widthPct: 13 }),
-                      cell([pText('', { size: 24 })], { widthPct: 13 }),
-                      cell([pText('', { size: 24 })], { widthPct: 13 }),
-                      cell([pText('', { size: 24 })], { widthPct: 13 }),
-                      cell([pText('', { size: 24 })], { widthPct: 13 }),
+                      cell([pText(asp.aspek, { size: SIZE_SMALL })], { widthTwips: wm1 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wm2 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wm3 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wm4 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wm5 }),
+                      cell([pText('', { size: SIZE_SMALL })], { widthTwips: wm6 }),
                     ],
                   }),
               ),
@@ -827,50 +1814,93 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
     }
   }
 
-  // Lampiran Riwayat Perubahan
-  if (doc.riwayatRevisi.length > 0) {
-    children.push(sectionTitle('LAMPIRAN — RIWAYAT PERUBAHAN REKAMAN'));
-    children.push(
-      new Table({
-        width: { size: 100, type: WidthType.PERCENTAGE },
-        borders: TABLE_BORDERS,
-        rows: [
-          new TableRow({
-            children: [
-              cell([pText('Revisi Ke-', { bold: true, size: 24, align: AlignmentType.CENTER })], { widthPct: 16, shading: 'F1F5F9' }),
-              cell([pText('Tanggal Revisi', { bold: true, size: 24 })], { widthPct: 28, shading: 'F1F5F9' }),
-              cell([pText('Uraian Revisi', { bold: true, size: 24 })], { widthPct: 56, shading: 'F1F5F9' }),
-            ],
-          }),
-          ...doc.riwayatRevisi.map(
-            (rev) =>
-              new TableRow({
-                children: [
-                  cell([pText(rev.revisiKe, { size: 24, align: AlignmentType.CENTER })], { widthPct: 16 }),
-                  cell([pText(rev.tanggalRevisi, { size: 24 })], { widthPct: 28 }),
-                  cell([pText(rev.uraianRevisi, { size: 24 })], { widthPct: 56 }),
-                ],
-              }),
-          ),
-        ],
-      }),
-    );
-  }
+  // LAMPIRAN
+  out.push(new Paragraph({ children: [new PageBreak()] }));
+  out.push(
+    pText('LAMPIRAN', {
+      bold: true,
+      size: SIZE_SECTION,
+      align: AlignmentType.CENTER,
+      spaceBefore: 40,
+      spaceAfter: 15,
+    }),
+  );
+  out.push(
+    pText('Riwayat Perubahan Rekaman (Diisi oleh Koordinator RPS)', {
+      bold: true,
+      italics: true,
+      size: SIZE_BODY,
+      align: AlignmentType.CENTER,
+      spaceAfter: 80,
+    }),
+  );
 
-  const wordDoc = new Document({
+  const wLamp = colWidthsFromPcts(PORTRAIT_CONTENT_WIDTH, [12, 24, 64]);
+  const [wl1, wl2, wl3] = wLamp;
+  out.push(
+    new Table({
+      width: { size: PORTRAIT_CONTENT_WIDTH, type: WidthType.DXA },
+      columnWidths: wLamp,
+      borders: TABLE_BORDERS_BLACK,
+      rows: [
+        new TableRow({
+          tableHeader: true,
+          children: [
+            cell(
+              [pText('Revisi Ke-', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+              { widthTwips: wl1 },
+            ),
+            cell(
+              [pText('Tanggal Revisi', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+              { widthTwips: wl2 },
+            ),
+            cell(
+              [pText('Uraian Revisi', { bold: true, size: SIZE_SMALL, align: AlignmentType.CENTER })],
+              { widthTwips: wl3 },
+            ),
+          ],
+        }),
+        ...(doc.riwayatRevisi.length > 0
+          ? doc.riwayatRevisi
+          : [{ id: 'rev-0', revisiKe: '0', tanggalRevisi: '-', uraianRevisi: 'Terbitan pertama' }]
+        ).map(
+          (rev) =>
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell([pText(rev.revisiKe, { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                  widthTwips: wl1,
+                }),
+                cell([pText(rev.tanggalRevisi, { size: SIZE_SMALL, align: AlignmentType.CENTER })], {
+                  widthTwips: wl2,
+                }),
+                cell([pText(rev.uraianRevisi, { size: SIZE_SMALL })], { widthTwips: wl3 }),
+              ],
+            }),
+        ),
+      ],
+    }),
+  );
+
+  return out;
+}
+
+export async function buildRpsWordDocument(
+  doc: RpsDocument,
+  logoBytesOverride?: Uint8Array | null,
+): Promise<Document> {
+  const logoBytes = await loadLogoBytes(logoBytesOverride);
+
+  const portraitHeader = buildKopHeader(doc, PORTRAIT_CONTENT_WIDTH, logoBytes);
+  const landscapeHeader = buildKopHeader(doc, LANDSCAPE_CONTENT_WIDTH, logoBytes);
+
+  return new Document({
     styles: {
       default: {
         document: {
           run: {
-            font: DEFAULT_FONT,
-            size: DEFAULT_SIZE,
-          },
-        },
-        heading2: {
-          run: {
-            font: DEFAULT_FONT,
-            size: DEFAULT_SIZE,
-            bold: true,
+            font: FONT_CAMBRIA,
+            size: SIZE_BODY,
           },
         },
       },
@@ -880,22 +1910,71 @@ export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
         properties: {
           page: {
             size: {
-              width: 11906, // A4 width in twips
-              height: 16838, // A4 height in twips
+              width: F4_PORTRAIT_WIDTH,
+              height: F4_PORTRAIT_HEIGHT,
+              orientation: PageOrientation.PORTRAIT,
             },
             margin: {
-              top: 720,
-              right: 720,
-              bottom: 720,
-              left: 720,
+              top: MARGIN_TB,
+              right: MARGIN_LR,
+              bottom: MARGIN_TB,
+              left: MARGIN_LR,
+              header: HEADER_DIST,
+              footer: HEADER_DIST,
             },
           },
         },
-        children,
+        headers: { default: portraitHeader },
+        children: buildSectionPortraitAH(doc),
+      },
+      {
+        properties: {
+          page: {
+            size: {
+              width: F4_PORTRAIT_WIDTH,
+              height: F4_PORTRAIT_HEIGHT,
+              orientation: PageOrientation.LANDSCAPE,
+            },
+            margin: {
+              top: MARGIN_TB,
+              right: MARGIN_LR,
+              bottom: MARGIN_TB,
+              left: MARGIN_LR,
+              header: HEADER_DIST,
+              footer: HEADER_DIST,
+            },
+          },
+        },
+        headers: { default: landscapeHeader },
+        children: buildSectionLandscapeSap(doc),
+      },
+      {
+        properties: {
+          page: {
+            size: {
+              width: F4_PORTRAIT_WIDTH,
+              height: F4_PORTRAIT_HEIGHT,
+              orientation: PageOrientation.PORTRAIT,
+            },
+            margin: {
+              top: MARGIN_TB,
+              right: MARGIN_LR,
+              bottom: MARGIN_TB,
+              left: MARGIN_LR,
+              header: HEADER_DIST,
+              footer: HEADER_DIST,
+            },
+          },
+        },
+        headers: { default: portraitHeader },
+        children: buildSectionPortraitTugasRubrikLampiran(doc),
       },
     ],
   });
+}
 
+export async function buildRpsDocxBlob(doc: RpsDocument): Promise<Blob> {
+  const wordDoc = await buildRpsWordDocument(doc);
   return Packer.toBlob(wordDoc);
 }
 

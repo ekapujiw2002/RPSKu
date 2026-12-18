@@ -2,7 +2,7 @@
 
 **RPSKu** adalah aplikasi web full-stack berbasis Node.js, React, TypeScript, dan SQLite untuk menyusun, mengelola, memvalidasi, serta mengekspor dokumen **Rencana Pembelajaran Semester (RPS)** dan **Evaluasi Ketercapaian CPL** mata kuliah secara terstruktur sesuai standar akademik perguruan tinggi (mengacu pada format dokumen mutu `FM-UMDP-KUR-02.02` dan `FM-UMDP-KUR-02.04`).
 
-Aplikasi ini mendukung alur penyusunan RPS dari awal hingga siap cetak/bagikan—mulai dari identitas mata kuliah, pemetaan **CPL → CPMK → Sub-CPMK**, tabel jadwal 30 pertemuan (termasuk UTS/UAS), **Satuan Acara Pengajaran (SAP)** luring & daring, rencana tugas, rubrik penilaian **R1–R8**, pengesahan & riwayat revisi, **Pratinjau Evaluasi Ketercapaian CPL** interaktif 5 tab, hingga ekspor ke **PDF (Cetak A4)**, **Microsoft Word (`.docx` Times New Roman 12pt)**, **Excel Evaluasi Ketercapaian (`.xlsx`)**, **Markdown (`.md`)**, **JSON**, dan cadangan database **SQLite (`.sqlite`)**.
+Aplikasi ini mendukung alur penyusunan RPS dari awal hingga siap cetak/bagikan—mulai dari identitas mata kuliah, pemetaan **CPL → CPMK → Sub-CPMK**, tabel jadwal 30 pertemuan (termasuk UTS/UAS), **Satuan Acara Pengajaran (SAP)** luring & daring (dengan pemilihan Capaian Pembelajaran langsung dari daftar CPMK), rencana tugas, editor **Rubrik Penilaian R1–R8+** interaktif, pengesahan & riwayat revisi, **Pratinjau Evaluasi Ketercapaian CPL** interaktif 5 tab, dialog **Konfirmasi CRUD** untuk mencegah salah aksi, hingga ekspor ke **PDF (Cetak F4 Portrait/Landscape)**, **Microsoft Word (`.docx`)** identik dengan `rps-sample.pdf`, **Excel Evaluasi Ketercapaian (`.xlsx`)** identik dengan `sample-evaluasi-ketercapaian-rps.xlsx`, **Markdown (`.md`)**, **JSON**, dan cadangan database **SQLite (`.sqlite`)**, serta dukungan hosting pada *relative subpath* (`APP_BASE_PATH`).
 
 ---
 
@@ -15,40 +15,40 @@ Halaman utama pustaka dokumen RPS menyediakan:
 - **Pencarian & Filter Cepat**: Cari berdasarkan nama mata kuliah, kode MK, program studi, atau nama dosen koordinator, serta filter sifat pengambilan (*Semua*, *Wajib*, *Wajib Terbatas*, *Pilihan*).
 - **Indikator Kelengkapan Bobot**: Menampilkan jumlah sesi pertemuan dan total bobot penilaian tiap mata kuliah secara ringkas.
 - **Manajemen Dokumen & Ekspor Langsung**: Tombol aksi per baris untuk **Sunting**, **Cetak (Pratinjau Dokumen)**, **Evaluasi (Pratinjau Evaluasi CPL)**, **Duplikasi RPS**, **Ekspor DOCX**, **Ekspor Markdown**, **Ekspor Evaluasi Ketercapaian (`.xlsx`)**, **Ekspor JSON**, dan **Hapus RPS**.
-- **Utilitas Global**: Akses cepat ke **PDF Contoh Asli** (`/api/sample-pdf`), **Unduh SQLite** (`/api/db/backup`), **Impor JSON**, dan **Buat RPS Baru**.
+- **Utilitas Global & Keamanan Aksi**: Akses cepat ke **Muat Ulang** data dari SQLite, **PDF Contoh Asli** (`/api/sample-pdf`), **Unduh SQLite** (`/api/db/backup`), **Impor JSON**, dan **Buat RPS Baru**. Setiap aksi **Create, Read, Update, dan Delete (CRUD)** dilindungi oleh **dialog konfirmasi** agar pengguna tidak salah mengeksekusi aksi.
 
 ---
 
 ### 2. Editor Terstruktur A–B: Identitas & Capaian Pembelajaran (`Editor RPS`)
 ![Editor RPS Identitas dan CP](docs/screenshots/02-editor-rps.png)
 
-Ruang kerja penyuntingan RPS dengan navigasi 7 bagian di panel kiri dan ringkasan kelengkapan otomatis:
-- **Header & Rekaman Dokumen**: Pengisian kop institusi, kode dokumen, tanggal berlaku, dan nomor revisi.
-- **Identitas Mata Kuliah**: Pengaturan prodi, fakultas, SKS, prasyarat, semester, sifat pengambilan, ketersediaan, dan pendekatan pembelajaran.
-- **Pemetaan CPL, CPMK, & Sub-CPMK**: Pengelolaan daftar capaian pembelajaran yang saling terhubung hingga bahan kajian dan deskripsi singkat mata kuliah.
-- **Simpan Otomatis ke SQLite**: Perubahan tersinkron otomatis ke database SQLite melalui API dengan tombol simpan manual serta menu ekspor & evaluasi terpadu (**Pratinjau Evaluasi CPL**, **Evaluasi Ketercapaian `.xlsx`**, **DOCX**, **Markdown**, **JSON**).
+Ruang kerja penyuntingan RPS dengan navigasi 7 bagian di panel kiri, kontrol masukan tervalidasi, dan ringkasan kelengkapan otomatis:
+- **Header & Rekaman Dokumen**: Pengisian kop institusi, kode dokumen, tanggal berlaku dengan pemilih tanggal (`date` picker berformat tanggal Indonesia), dan dropdown nomor revisi.
+- **Identitas Mata Kuliah**: Pengaturan prodi, fakultas, pecahan SKS Teori/Praktikum, prasyarat, dropdown semester (`1–8`), sifat pengambilan, ketersediaan, dan pendekatan pembelajaran.
+- **Pemetaan CPL, CPMK, & Sub-CPMK**: Pengelolaan daftar capaian pembelajaran yang saling terhubung hingga bahan kajian dan deskripsi singkat mata kuliah dengan konfirmasi modal saat menambah atau menghapus item.
+- **Simpan Otomatis & Terkonfirmasi ke SQLite**: Perubahan tersinkron otomatis (*debounce*) ke database SQLite melalui API disertai tombol **Simpan** manual berkonfirmasi serta menu ekspor & evaluasi terpadu (**Pratinjau Evaluasi CPL**, **Evaluasi Ketercapaian `.xlsx`**, **DOCX**, **Markdown**, **JSON**).
 
 ---
 
 ### 3. Editor Jadwal Kuliah, SAP, Tugas, & Rubrik (`Satuan Acara Pengajaran`)
 ![Editor SAP](docs/screenshots/03-editor-sap.png)
 
-Bagian penyusunan operasional perkuliahan yang mencakup:
-- **H. Tabel Kuliah (30 Sesi)**: Pengaturan pertemuan reguler, UTS, dan UAS beserta pokok bahasan, tugas membaca, dan soal.
-- **I. Satuan Acara Pengajaran (SAP)**: Pengelompokan pokok bahasan dan pertemuan lengkap dengan Sub-CPMK, indikator, bentuk/kriteria penilaian, aktivitas **Luring (Offline)** & **Daring (Online)**, alokasi waktu, materi, rujukan pustaka, dan validasi **Total Bobot SAP 100%**.
-- **Rencana Tugas, Rubrik R1–R8, & Pengesahan**: Pengisian deskripsi tugas/kuis, pemetaan soft-skill, rubrik checklist/indikator/matriks, kolom tanda tangan pengesahan, serta tabel riwayat revisi.
+Bagian penyusunan operasional perkuliahan dengan kontrol UI terstruktur guna meminimalkan kesalahan input:
+- **H. Tabel Kuliah (30 Sesi)**: Pengaturan pertemuan reguler, UTS, dan UAS dengan dropdown rentang pertemuan, jenis sesi, pemilih kode pustaka (`BW`/`BP`), dan soal evaluasi.
+- **I. Satuan Acara Pengajaran (SAP)**: Pengelompokan pokok bahasan di mana **Capaian Pembelajaran dipilih langsung dari daftar CPMK** yang telah diisikan sebelumnya, lengkap dengan Sub-CPMK multi-pilih, indikator, bentuk/kriteria penilaian, aktivitas **Luring (Offline)** & **Daring (Online)**, dropdown alokasi waktu (`x Menit`), rujukan pustaka, dan validasi **Total Bobot SAP 100%**.
+- **Rencana Tugas, Rubrik R1–R8+, & Pengesahan**: Pengisian deskripsi tugas/kuis, pemetaan soft-skill, tanda tangan pengesahan, tabel riwayat revisi bertanggal, serta **Editor Rubrik Penilaian Interaktif** yang mendukung tambah rubrik baru, sisipkan template R1–R8 standar, duplikasi, ubah urutan, konversi format (*Checklist 1–4*, *Indikator Skor 4–1*, *Matriks 0–100*), sunting aspek/indikator per skor, mode edit cepat per baris teks, dan pemulihan standar R1–R8 berkonfirmasi.
 
 ---
 
-### 4. Pratinjau Dokumen Resmi Siap Cetak A4 (`Pratinjau Dokumen`)
-![Pratinjau Dokumen A4](docs/screenshots/04-pratinjau-dokumen.png)
+### 4. Pratinjau Dokumen Resmi Siap Cetak F4 (`Pratinjau Dokumen`)
+![Pratinjau Dokumen F4](docs/screenshots/04-pratinjau-dokumen.png)
 
-Menampilkan pratinjau dokumen formal sesuai tata letak standar cetak A4:
-- **Tata Letak Resmi**: Kop surat institusi, tabel identitas mata kuliah, matriks CP, pustaka, kontrak/sanksi, jadwal perkuliahan, SAP, tugas, rubrik penilaian, hingga blok tanda tangan pengesahan.
+Menampilkan pratinjau dokumen formal sesuai tata letak standar cetak **F4 (`215.9mm × 330.2mm`)** yang selaras dengan `rps-sample.pdf`:
+- **Tata Letak Resmi Portrait & Landscape**: Kop surat institusi, tabel identitas mata kuliah berbingkai terakota, matriks CP berkode warna, pustaka, kontrak/sanksi, jadwal perkuliahan (F4 Portrait), dilanjutkan halaman SAP otomatis berorientasi **F4 Landscape** serta rubrik penilaian dan blok tanda tangan pengesahan (kembali F4 Portrait).
 - **Multi-Format Ekspor & Evaluasi**:
   - **Pratinjau Evaluasi**: Beralih langsung ke halaman pratinjau Evaluasi Ketercapaian CPL untuk mata kuliah yang sedang dibuka.
-  - **Cetak / Simpan PDF**: Memicu dialog cetak browser dengan stylesheet `@media print` khusus ukuran A4.
-  - **Simpan DOCX (`.docx`)**: Menghasilkan berkas Word dengan font bawaan **Times New Roman ukuran 12pt** dan tabel terformat rapi.
+  - **Cetak / Simpan PDF**: Memicu dialog cetak browser dengan stylesheet `@media print` F4 Portrait/Landscape menggunakan tipografi **Cambria** (dan **Arial** untuk nama institusi pada kop).
+  - **Simpan DOCX (`.docx`)**: Menghasilkan berkas Word dengan tata letak, lebar kolom, warna header/tabel, dan font **Cambria** yang sesuai persis dengan `rps-sample.pdf`.
   - **Simpan Markdown (`.md`)**: Menghasilkan dokumen Markdown terstruktur yang mudah dikelola di Git atau repositori dokumentasi.
 
 ---
@@ -90,7 +90,7 @@ Halaman referensi berisi **16 poin panduan resmi** pengisian komponen formulir R
 
 ```text
 rpsku/
-├── .env.example                          # Contoh konfigurasi variabel lingkungan (PORT, NODE_ENV, SQLITE_DB_PATH)
+├── .env.example                          # Contoh konfigurasi env (PORT, NODE_ENV, SQLITE_DB_PATH, APP_BASE_PATH)
 ├── .gitignore                            # Aturan pengabaian node_modules, dist, .env, dan file runtime SQLite
 ├── LICENSE                               # Lisensi GPLv3
 ├── README.md                             # Dokumentasi proyek
@@ -100,11 +100,11 @@ rpsku/
 ├── tsconfig.json                         # Konfigurasi TypeScript frontend & server web
 ├── tsconfig.electron.json                # Konfigurasi TypeScript proses main & preload Electron
 ├── electron-builder.yml                  # Konfigurasi paket Windows 10/11 64-bit (Portable .exe & Setup NSIS)
-├── vite.config.ts                        # Konfigurasi Vite + plugin React & Tailwind CSS v4
+├── vite.config.ts                        # Konfigurasi Vite (base path dinamis dari env, watch ignore SQLite, React & Tailwind v4)
 ├── eslint.config.js                      # Konfigurasi ESLint
 ├── rps-sample.pdf                        # Berkas PDF contoh asli RPS (Sistem Digital E1204)
 ├── sample-evaluasi-ketercapaian-rps.xlsx # Template acuan workbook Excel Evaluasi Ketercapaian (FM-UMDP-KUR-02.04)
-├── server.ts                             # Entry server web Express (Vite dev middleware / static dist)
+├── server.ts                             # Entry server web Express (subpath mounting, Vite dev middleware / static dist)
 ├── build/
 │   ├── icon.png                          # Ikon aplikasi desktop (512x512 PNG)
 │   └── icon.ico                          # Ikon aplikasi Windows multi-resolusi (.ico)
@@ -125,9 +125,9 @@ rpsku/
 │       └── 08-evaluasi-subcpmk.png
 └── src/
     ├── main.tsx                          # Root mounting React
-    ├── index.css                         # Konfigurasi Tailwind CSS v4 & aturan cetak A4 (@media print)
+    ├── index.css                         # Konfigurasi Tailwind CSS v4 & aturan cetak F4 Portrait/Landscape (@media print)
     ├── vite-env.d.ts                     # Deklarasi tipe modul aset statis Vite (*.png, dll.)
-    ├── App.tsx                           # State utama aplikasi, sinkronisasi API ↔ SQLite, fallback localStorage
+    ├── App.tsx                           # State utama aplikasi, konfirmasi navigasi/CRUD, sinkronisasi API ↔ SQLite, fallback localStorage
     ├── assets/
     │   └── umdp-logo.png                 # Logo institusi untuk pratinjau dokumen & header evaluasi
     ├── types/
@@ -137,51 +137,57 @@ rpsku/
     ├── db/
     │   └── sqlite.ts                     # Lapisan akses database SQLite (skema 16 tabel, CRUD transaksi, backup snapshot)
     ├── server/
+    │   ├── env.ts                        # Loader .env tanpa dependensi eksternal & normalisasi APP_BASE_PATH
     │   └── createApp.ts                  # Factory Express REST API + static handler bersama mode Web & Electron
     ├── utils/
+    │   ├── basePath.ts                   # Helper prefix API/asset URL sesuai import.meta.env.BASE_URL (subpath)
     │   ├── evaluasiData.ts               # Mesin kalkulasi evaluasi ketercapaian bersama klien & server (Tabel 1–5)
     │   ├── evaluasiXlsxServer.ts         # Pembentuk workbook ExcelJS (.xlsx) Evaluasi Ketercapaian di server
     │   ├── exportEvaluasiXlsx.ts         # Helper klien untuk mengunduh berkas evaluasi-ketercapaian-*.xlsx via API
-    │   ├── exportDocx.ts                 # Generator dokumen Word (.docx) dengan font default Times New Roman 12pt
+    │   ├── exportDocx.ts                 # Generator dokumen Word (.docx) F4 Portrait/Landscape Cambria identik rps-sample.pdf
     │   └── exportMarkdown.ts             # Generator dokumen Markdown (.md)
     └── components/
-        ├── RpsLibrary.tsx                # Halaman Daftar RPS, filter, impor JSON, unduh evaluasi XLSX, & backup SQLite
+        ├── ConfirmDialogProvider.tsx     # Modal dialog konfirmasi global terakses untuk seluruh aksi Create, Read, Update, Delete
+        ├── RpsLibrary.tsx                # Halaman Daftar RPS, filter, muat ulang, impor JSON, ekspor, & backup SQLite
         ├── RpsEditor.tsx                 # Shell editor RPS 7-bagian, indikator status simpan, & menu ekspor
-        ├── RpsDocumentPreview.tsx        # Tampilan pratinjau dokumen cetak A4 + aksi DOCX/Markdown/PDF/Evaluasi
+        ├── RpsDocumentPreview.tsx        # Tampilan pratinjau dokumen cetak F4 + aksi DOCX/Markdown/PDF/Evaluasi
         ├── EvaluasiPreview.tsx           # Pratinjau interaktif Evaluasi Ketercapaian CPL 5 tab + unduh XLSX
         ├── PanduanRps.tsx                # Halaman panduan pengisian 16 poin
         └── editor/
+            ├── FieldControls.tsx                 # Kontrol input tervalidasi (Tanggal ID, Angka, SKS, Jam, Pertemuan, Pemilih CPMK/Sub-CPMK)
             ├── IdentitasCpSection.tsx            # Form bagian A–B (Kop, Identitas MK, CPL, CPMK, Sub-CPMK, Bahan Kajian)
             ├── PengampuPustakaSection.tsx        # Form bagian C–G (Dosen Pengampu, Pustaka, Penilaian, Konsultasi, Sanksi)
-            ├── TabelKuliahSapSection.tsx         # Form bagian H–I (Tabel 30 Pertemuan & Grup SAP Luring/Daring)
-            └── TugasRubrikPengesahanSection.tsx  # Form Rencana Tugas, Rubrik R1–R8, Pengesahan, & Riwayat Revisi
+            ├── TabelKuliahSapSection.tsx         # Form bagian H–I (Tabel 30 Pertemuan & Grup SAP Luring/Daring + pemilih CPMK)
+            ├── RubrikEditorSection.tsx           # Editor interaktif Rubrik Penilaian R1–R8+ (tambah, template, konversi, edit skor)
+            └── TugasRubrikPengesahanSection.tsx  # Form Rencana Tugas, integrasi RubrikEditorSection, Pengesahan, & Riwayat Revisi
 ```
 
 ---
 
 ## Arsitektur Sistem
 
-RPSKu menggunakan arsitektur **Full-Stack Monolith** dalam satu proses Node.js, di mana Express bertindak sekaligus sebagai penyedia REST API dan server frontend (Vite middleware saat development, atau static file server `dist/` saat produksi):
+RPSKu menggunakan arsitektur **Full-Stack Monolith** dalam satu proses Node.js, di mana Express bertindak sekaligus sebagai penyedia REST API dan server frontend (Vite middleware saat development, atau static file server `dist/` saat produksi), lengkap dengan dukungan mounting pada *base path* root (`/`) maupun *subpath* (`/rpsku`):
 
 ```text
 +-----------------------------------------------------------------------------+
 |                          Browser (React 19 SPA)                             |
 |                                                                             |
+|  [ConfirmDialogProvider] --> Konfirmasi Create / Read / Update / Delete     |
 |  [RpsLibrary]  [RpsEditor]  [RpsDocumentPreview]  [EvaluasiPreview] [Panduan]|
 |       |             |                 |                   |                 |
 |       |      Export Client-Side:      |     Shared Logic: evaluasiData.ts   |
-|       |      - DOCX (docx v9, TNR 12) |     - Tabel 1-5 & Validasi 100%     |
+|       |      - DOCX (docx v9, F4)     |     - Tabel 1-5 & Validasi 100%     |
 |       |      - Markdown (.md)         |                   |                 |
-|       |      - JSON & Print A4 PDF    |                   |                 |
+|       |      - JSON & Print F4 PDF    |                   |                 |
 |       +-------------+-----------------+-------------------+                 |
-|                     | fetch('/api/*') + localStorage cache                  |
+|                     | fetch(apiUrl('/api/*')) + localStorage cache          |
 +---------------------|-------------------------------------------------------+
                       v
 +-----------------------------------------------------------------------------+
 |                     Node.js 22 + Express Server                             |
-|                          (server.ts :3000)                                  |
+|                  (server.ts :3000, subpath: APP_BASE_PATH)                  |
 |                                                                             |
-|  REST Endpoints:                                                            |
+|  REST Endpoints (di bawah BASE_PATH):                                       |
 |  - GET/POST/PUT/DELETE  /api/rps, /api/rps/:id                              |
 |  - POST/GET             /api/rps/evaluasi-xlsx, /api/rps/:id/evaluasi-xlsx  |
 |  - GET                  /api/db/info, /api/db/backup, /api/health           |
@@ -206,10 +212,10 @@ RPSKu menggunakan arsitektur **Full-Stack Monolith** dalam satu proses Node.js, 
 
 ### Alur Kerja Data & Persistensi
 1. **Inisialisasi**: Saat server menyala, `getDb()` membuka berkas SQLite, mengaktifkan `WAL` dan `foreign_keys`, membuat 16 tabel jika belum ada, dan otomatis mengisi data contoh *Sistem Digital (`E1204`)* apabila tabel `rps_documents` masih kosong.
-2. **Sinkronisasi Klien–Server**: Aplikasi memuat daftar RPS dari `/api/rps` (SQLite sebagai sumber utama) dan menyimpannya ke `localStorage` (`rpsku_documents_v1`) sebagai cache cadangan apabila koneksi terputus. Setiap penyuntingan pada editor melakukan *auto-save* tertunda (*debounce* 650 ms) via `PUT /api/rps/:id`.
+2. **Sinkronisasi Klien–Server & Konfirmasi CRUD**: Aplikasi memuat daftar RPS dari `/api/rps` (SQLite sebagai sumber utama) via helper `apiUrl()` yang mengikuti `APP_BASE_PATH`, dan menyimpannya ke `localStorage` (`rpsku_documents_v1`) sebagai cache cadangan apabila koneksi terputus. Setiap penyuntingan pada editor melakukan *auto-save* tertunda (*debounce* 650 ms) via `PUT /api/rps/:id`, sedangkan seluruh aksi eksplisit **Create, Read, Update, dan Delete** meminta konfirmasi pengguna terlebih dahulu melalui `ConfirmDialogProvider`.
 3. **Pratinjau & Ekspor Dokumen**:
-   - **Browser**: Pembuatan berkas `.docx`, `.md`, `.json`, pencetakan PDF A4, dan kalkulasi pratinjau `EvaluasiPreview` diproses langsung di browser menggunakan `src/utils/evaluasiData.ts`.
-   - **Server**: Pembuatan berkas `evaluasi-ketercapaian-*.xlsx` menggunakan `exceljs` (`/api/rps/evaluasi-xlsx` dan `/api/rps/:id/evaluasi-xlsx` dengan logika kalkulasi yang sama dari `evaluasiData.ts`), serta cadangan `.sqlite` via `VACUUM INTO` untuk menghasilkan berkas database yang utuh dan konsisten.
+   - **Browser**: Pembuatan berkas `.docx` (F4 Portrait/Landscape Cambria identik `rps-sample.pdf`), `.md`, `.json`, pencetakan PDF F4, dan kalkulasi pratinjau `EvaluasiPreview` diproses langsung di browser menggunakan `src/utils/evaluasiData.ts`.
+   - **Server**: Pembuatan berkas `evaluasi-ketercapaian-*.xlsx` menggunakan `exceljs` (`/api/rps/evaluasi-xlsx` dan `/api/rps/:id/evaluasi-xlsx` dengan logika kalkulasi yang sama dari `evaluasiData.ts` dan styling Cambria sesuai `sample-evaluasi-ketercapaian-rps.xlsx`), serta cadangan `.sqlite` via `VACUUM INTO` untuk menghasilkan berkas database yang utuh dan konsisten.
 
 ---
 
@@ -218,12 +224,12 @@ RPSKu menggunakan arsitektur **Full-Stack Monolith** dalam satu proses Node.js, 
 | Lapisan | Teknologi | Versi | Peran |
 | :--- | :--- | :--- | :--- |
 | **Runtime** | Node.js | `>= 22.13` | Menjalankan server & menyediakan modul `node:sqlite` bawaan |
-| **Backend** | Express | `^4.21.2` | REST API, streaming PDF/backup SQLite, & hosting SPA |
+| **Backend** | Express | `^4.21.2` | REST API, streaming PDF/backup SQLite, & hosting SPA (root/subpath) |
 | **Database** | SQLite (`node:sqlite`) | Built-in | Penyimpanan relasional lokal berbasis berkas tanpa kompilasi addon C++ |
 | **Frontend** | React + React DOM | `^19.0.0` | Antarmuka SPA interaktif |
 | **Bahasa** | TypeScript | `^5.7.3` | Type safety penuh di sisi klien dan server |
-| **Styling** | Tailwind CSS (`@tailwindcss/vite`) | `^4.0.9` | Utility-first styling & aturan cetak `@media print` |
-| **Ekspor Word** | `docx` | `^9.17.0` | Generator berkas `.docx` native (Times New Roman 12pt) |
+| **Styling** | Tailwind CSS (`@tailwindcss/vite`) | `^4.0.9` | Utility-first styling & aturan cetak F4 Portrait/Landscape `@media print` |
+| **Ekspor Word** | `docx` | `^9.17.0` | Generator berkas `.docx` native identik `rps-sample.pdf` |
 | **Ekspor Excel** | `exceljs` | `^4.4.0` | Generator workbook Evaluasi Ketercapaian CPL (`.xlsx`) terformat |
 | **Ikon** | `lucide-react` | `^0.475.0` | Set ikon UI konsisten |
 | **Bundler & Runner** | Vite + `tsx` + `esbuild` | `^6.2.0` / `^4.19.3` / `^0.28.0` | Build frontend, runner server TS, & bundling main process Electron |
@@ -243,10 +249,13 @@ Konfigurasikan melalui file `.env` (salin dari `.env.example`):
 PORT=3000
 NODE_ENV=development
 SQLITE_DB_PATH=data/rpsku.sqlite
+APP_BASE_PATH=/rpsku
 ```
 
+- `PORT`: Port HTTP server Express (default `3000`).
+- `NODE_ENV`: Mode runtime (`development` untuk Vite HMR/middleware atau `production` untuk melayani `dist/`).
 - `SQLITE_DB_PATH`: Lokasi berkas database SQLite (relatif terhadap root proyek atau path absolut). Secara default mengarah ke `data/rpsku.sqlite`.
-- `APP_BASE_PATH`: Relative path / subpath hosting aplikasi (default `/` untuk root; isi `/rpsku` apabila aplikasi dihosting di `https://sw.mdp.net.id/rpsku`). Setelah mengubah nilai ini pada `.env`, jalankan ulang `npm run build` sebelum `npm run start`.
+- `APP_BASE_PATH`: Relative path / subpath hosting aplikasi (default `/` untuk root apabila `.env` tidak diset; isi `/rpsku` pada `.env` apabila aplikasi dihosting di `https://sw.mdp.net.id/rpsku`). Setelah mengubah nilai ini pada `.env`, jalankan ulang `npm run build` sebelum `npm run start`.
 
 ### Skema Tabel Relasional
 Database terdiri dari **16 tabel** dengan relasi *cascade delete* (`ON DELETE CASCADE`) dan kunci utama komposit `(rps_id, id)` untuk menjaga isolasi data antar dokumen:
@@ -423,6 +432,7 @@ docker run -d \
    - `NODE_ENV=production`
    - `PORT=3000` (atau biarkan platform menyuntikkan `PORT`; `server.ts` otomatis membaca `process.env.PORT`)
    - `SQLITE_DB_PATH=/data/rpsku.sqlite`
+   - `APP_BASE_PATH=/` (atau `/rpsku` bila dihosting pada subpath — wajib diset sebelum menjalankan *build command* agar aset Vite cocok)
 4. **Mount Persistent Disk / Volume** ke direktori `/data` (misalnya Render Persistent Disk, Fly Volume, Railway Volume, atau Cloud Storage FUSE/NFS). Tanpa volume persisten, platform *stateless* akan mengembalikan database ke kondisi awal setiap kali deploy ulang.
 5. Gunakan tombol **Unduh SQLite** di halaman utama secara berkala untuk menyimpan salinan cadangan luring.
 

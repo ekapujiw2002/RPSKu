@@ -47,7 +47,9 @@
     display: none !important;
   }
 
-  .print-only-sheet {
+  .print-only-sheet,
+  .print-portrait-section,
+  .print-landscape-section {
     box-shadow: none !important;
     border: none !important;
     margin: 0 !important;
@@ -84,6 +86,7 @@
 
   .print-only-sheet table {
     width: 100%;
+    max-width: 100%;
     border-collapse: collapse;
   }
 

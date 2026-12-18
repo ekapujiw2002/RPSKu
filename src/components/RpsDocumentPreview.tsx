@@ -83,9 +83,15 @@ function KopSuratHeader({ doc }: { doc: RpsDocument }) {
 
   return (
     <table
-      className="w-full border-collapse border border-black text-black bg-white"
+      className="w-full table-fixed border-collapse border border-black text-black bg-white break-words"
       style={{ fontSize: '10pt', lineHeight: 1.2 }}
     >
+      <colgroup>
+        <col style={{ width: '20%' }} />
+        <col style={{ width: '23%' }} />
+        <col style={{ width: '35%' }} />
+        <col style={{ width: '22%' }} />
+      </colgroup>
       <tbody>
         <tr>
           <td
@@ -343,7 +349,7 @@ export function RpsDocumentPreview({
   return (
     <div className="bg-slate-100 min-h-screen py-6 px-4 print:bg-white print:p-0">
       {/* Toolbar (hidden on print) */}
-      <div className="no-print mx-auto mb-5 flex max-w-[215.9mm] flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3">
+      <div className="no-print mx-auto mb-5 flex max-w-[330.2mm] flex-wrap items-center justify-between gap-4 rounded-lg border border-slate-200 bg-white px-4 py-3">
         <div className="flex items-center gap-3">
           <button
             type="button"
@@ -419,11 +425,11 @@ export function RpsDocumentPreview({
           fontSize: '10.5pt',
           lineHeight: 1.3,
         }}
-        className="print-only-sheet mx-auto max-w-[215.9mm] bg-white px-9 py-8 shadow-sm border border-slate-200 text-black print:px-0 print:py-0"
+        className="print-only-sheet mx-auto w-full space-y-6 text-black print:space-y-0"
       >
         {/* SECTION 1 (F4 PORTRAIT): A through H */}
-        <div className="print-portrait-section">
-          <table className="w-full border-collapse">
+        <div className="print-portrait-section mx-auto w-full max-w-[215.9mm] bg-white px-9 py-8 shadow-sm border border-slate-200 print:max-w-none print:px-0 print:py-0 print:shadow-none print:border-0">
+          <table className="w-full table-fixed border-collapse">
             <thead>
               <tr>
                 <th className="p-0 pb-3 font-normal text-left border-0">
@@ -911,8 +917,8 @@ export function RpsDocumentPreview({
         </div>
 
         {/* SECTION 2 (F4 LANDSCAPE): I. SATUAN ACARA PENGAJARAN + PENGESAHAN */}
-        <div className="print-landscape-section mt-8 print:mt-0 border-t border-dashed border-slate-300 pt-6 print:border-0 print:pt-0">
-          <table className="w-full border-collapse">
+        <div className="print-landscape-section mx-auto w-full max-w-[330.2mm] bg-white px-9 py-8 shadow-sm border border-slate-200 print:max-w-none print:px-0 print:py-0 print:shadow-none print:border-0">
+          <table className="w-full table-fixed border-collapse">
             <thead>
               <tr>
                 <th className="p-0 pb-3 font-normal text-left border-0">
@@ -936,7 +942,7 @@ export function RpsDocumentPreview({
                           I. SATUAN ACARA PENGAJARAN
                         </h2>
                       )}
-                      <div className="mb-2" style={{ fontSize: '10pt' }}>
+                      <div className="mb-2 min-w-0 break-words" style={{ fontSize: '10pt' }}>
                         <div className="grid grid-cols-[150px_14px_1fr]">
                           <span className="font-bold">Pokok Bahasan</span>
                           <span className="font-bold">:</span>
@@ -954,10 +960,22 @@ export function RpsDocumentPreview({
                         </ol>
                       </div>
 
-                      <table
-                        className="w-full border-collapse border border-black mb-5"
-                        style={{ fontSize: '8.5pt', lineHeight: 1.25 }}
-                      >
+                      <div className="mb-5 w-full overflow-x-auto print:overflow-visible">
+                        <table
+                          className="w-full min-w-[1040px] print:min-w-0 table-fixed border-collapse border border-black break-words"
+                          style={{ fontSize: '8.5pt', lineHeight: 1.25 }}
+                        >
+                          <colgroup>
+                            <col style={{ width: '6%' }} />
+                            <col style={{ width: '15%' }} />
+                            <col style={{ width: '18%' }} />
+                            <col style={{ width: '14%' }} />
+                            <col style={{ width: '13%' }} />
+                            <col style={{ width: '10%' }} />
+                            <col style={{ width: '6%' }} />
+                            <col style={{ width: '12%' }} />
+                            <col style={{ width: '6%' }} />
+                          </colgroup>
                         <thead>
                           <tr
                             className="text-center font-bold"
@@ -1181,14 +1199,15 @@ export function RpsDocumentPreview({
                             </tr>
                           ))}
                         </tbody>
-                      </table>
+                        </table>
+                      </div>
                     </div>
                   ))}
 
                   {/* PENGESAHAN (Landscape page) */}
                   <div className="print-break-before print-avoid-break pt-2">
                     <table
-                      className="w-full border-collapse border border-black text-center"
+                      className="w-full table-fixed border-collapse border border-black text-center break-words"
                       style={{ fontSize: '10pt' }}
                     >
                       <thead>
@@ -1225,8 +1244,8 @@ export function RpsDocumentPreview({
         </div>
 
         {/* SECTION 3 (F4 PORTRAIT): RENCANA TUGAS + RUBRIK R1-R8 + LAMPIRAN */}
-        <div className="print-portrait-section print-resume-portrait mt-8 print:mt-0 border-t border-dashed border-slate-300 pt-6 print:border-0 print:pt-0">
-          <table className="w-full border-collapse">
+        <div className="print-portrait-section print-resume-portrait mx-auto w-full max-w-[215.9mm] bg-white px-9 py-8 shadow-sm border border-slate-200 print:max-w-none print:px-0 print:py-0 print:shadow-none print:border-0">
+          <table className="w-full table-fixed border-collapse">
             <thead>
               <tr>
                 <th className="p-0 pb-3 font-normal text-left border-0">

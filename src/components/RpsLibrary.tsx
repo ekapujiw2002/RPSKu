@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
-import { BarChart3, Copy, Database, Download, Eye, FileCode2, FileSpreadsheet, FileText, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { BarChart3, Copy, Database, Download, Eye, FileCode2, FileSpreadsheet, FileText, Pencil, Plus, RefreshCw, Search, Trash2, Upload } from 'lucide-react';
 import type { RpsDocument } from '../types/rps';
+import { apiUrl } from '../utils/basePath';
 import { downloadRpsDocx } from '../utils/exportDocx';
 import { downloadEvaluasiXlsx } from '../utils/exportEvaluasiXlsx';
 import { downloadRpsMarkdown } from '../utils/exportMarkdown';
+import { useConfirm } from './ConfirmDialogProvider';
 
 interface RpsLibraryProps {
   documents: RpsDocument[];
@@ -15,6 +17,7 @@ interface RpsLibraryProps {
   onDuplicate: (doc: RpsDocument) => void;
   onDelete: (id: string) => void;
   onImportJson: (doc: RpsDocument) => void;
+  onRefresh: () => void;
 }
 
 export function RpsLibrary({
@@ -27,7 +30,9 @@ export function RpsLibrary({
   onDuplicate,
   onDelete,
   onImportJson,
+  onRefresh,
 }: RpsLibraryProps) {
+  const confirm = useConfirm();
   const [query, setQuery] = useState('');
   const [sifatFilter, setSifatFilter] = useState<string>('all');
   const [importError, setImportError] = useState<string | null>(null);
@@ -46,7 +51,43 @@ export function RpsLibrary({
     return matchesQuery && matchesSifat;
   });
 
-  const handleExportJson = (doc: RpsDocument) => {
+  const handleOpenSamplePdf = async () => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Buka PDF Contoh Asli?',
+      message: 'Baca dan buka dokumen contoh rps-sample.pdf di tab baru sebagai referensi format?',
+      confirmLabel: 'Ya, Buka PDF',
+    });
+    if (!ok) return;
+    const a = document.createElement('a');
+    a.href = apiUrl('/api/sample-pdf');
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.click();
+  };
+
+  const handleDownloadSqliteBackup = async () => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Unduh Backup Database SQLite?',
+      message: 'Baca dan unduh salinan berkas database SQLite (rpsku-backup.sqlite)?',
+      confirmLabel: 'Ya, Unduh SQLite',
+    });
+    if (!ok) return;
+    const a = document.createElement('a');
+    a.href = apiUrl('/api/db/backup');
+    a.download = 'rpsku-backup.sqlite';
+    a.click();
+  };
+
+  const handleExportJson = async (doc: RpsDocument) => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Ekspor RPS ke JSON?',
+      message: `Baca dan unduh berkas cadangan JSON untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh JSON',
+    });
+    if (!ok) return;
     const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -55,6 +96,39 @@ export function RpsLibrary({
     a.download = `rps-${slug}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleExportDocx = async (doc: RpsDocument) => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Ekspor RPS ke Word (.docx)?',
+      message: `Baca dan susun dokumen Word (.docx) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh DOCX',
+    });
+    if (!ok) return;
+    await downloadRpsDocx(doc);
+  };
+
+  const handleExportMarkdown = async (doc: RpsDocument) => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Ekspor RPS ke Markdown (.md)?',
+      message: `Baca dan unduh berkas Markdown (.md) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh Markdown',
+    });
+    if (!ok) return;
+    downloadRpsMarkdown(doc);
+  };
+
+  const handleExportXlsx = async (doc: RpsDocument) => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Ekspor Evaluasi Ketercapaian (.xlsx)?',
+      message: `Baca dan buat file Excel evaluasi ketercapaian CPL (.xlsx) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh XLSX',
+    });
+    if (!ok) return;
+    await downloadEvaluasiXlsx(doc);
   };
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -95,24 +169,33 @@ export function RpsLibrary({
         </div>
 
         <div className="flex flex-wrap items-center gap-3 shrink-0">
-          <a
-            href="/api/sample-pdf"
-            target="_blank"
-            rel="noopener noreferrer"
+          <button
+            type="button"
+            onClick={onRefresh}
+            title="Muat ulang daftar RPS dari database"
+            className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
+          >
+            <RefreshCw className="h-4 w-4 text-slate-500" />
+            Muat Ulang
+          </button>
+
+          <button
+            type="button"
+            onClick={() => void handleOpenSamplePdf()}
             className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <FileText className="h-4 w-4 text-slate-500" />
             Lihat PDF Contoh Asli
-          </a>
+          </button>
 
-          <a
-            href="/api/db/backup"
-            download="rpsku-backup.sqlite"
+          <button
+            type="button"
+            onClick={() => void handleDownloadSqliteBackup()}
             className="inline-flex items-center gap-2 rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Database className="h-4 w-4 text-slate-500" />
             Unduh SQLite
-          </a>
+          </button>
 
           <input
             ref={fileInputRef}
@@ -315,7 +398,7 @@ export function RpsLibrary({
                         </button>
                         <button
                           type="button"
-                          onClick={() => void downloadRpsDocx(doc)}
+                          onClick={() => void handleExportDocx(doc)}
                           title="Simpan DOCX (.docx)"
                           aria-label="Simpan DOCX"
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -324,7 +407,7 @@ export function RpsLibrary({
                         </button>
                         <button
                           type="button"
-                          onClick={() => downloadRpsMarkdown(doc)}
+                          onClick={() => void handleExportMarkdown(doc)}
                           title="Simpan Markdown (.md)"
                           aria-label="Simpan Markdown"
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -333,7 +416,7 @@ export function RpsLibrary({
                         </button>
                         <button
                           type="button"
-                          onClick={() => void downloadEvaluasiXlsx(doc)}
+                          onClick={() => void handleExportXlsx(doc)}
                           title="Ekspor Evaluasi Ketercapaian (.xlsx)"
                           aria-label="Ekspor Evaluasi Ketercapaian XLSX"
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"
@@ -342,7 +425,7 @@ export function RpsLibrary({
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleExportJson(doc)}
+                          onClick={() => void handleExportJson(doc)}
                           title="Unduh JSON"
                           aria-label="Unduh JSON"
                           className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-900"

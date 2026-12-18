@@ -11,6 +11,7 @@ import umdpLogo from '../assets/umdp-logo.png';
 import type { RpsDocument } from '../types/rps';
 import { buildEvaluasiSummaryData } from '../utils/evaluasiData';
 import { downloadEvaluasiXlsx } from '../utils/exportEvaluasiXlsx';
+import { useConfirm } from './ConfirmDialogProvider';
 
 type EvaluasiSheetTab = 'summary' | 'instrumen' | 'bobot-sub' | 'template' | 'riwayat';
 
@@ -33,6 +34,7 @@ export function EvaluasiPreview({
   onBackToEdit,
   onOpenDocumentPreview,
 }: EvaluasiPreviewProps) {
+  const confirm = useConfirm();
   const [activeTab, setActiveTab] = useState<EvaluasiSheetTab>('summary');
   const [isExportingXlsx, setIsExportingXlsx] = useState(false);
   const [logoError, setLogoError] = useState(false);
@@ -40,6 +42,14 @@ export function EvaluasiPreview({
   const data = useMemo(() => buildEvaluasiSummaryData(doc), [doc]);
 
   const handleExportXlsx = async () => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Unduh Evaluasi Ketercapaian (.xlsx)?',
+      message: `Baca dan buat berkas Excel evaluasi ketercapaian CPL (.xlsx) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh XLSX',
+    });
+    if (!ok) return;
+
     setIsExportingXlsx(true);
     try {
       await downloadEvaluasiXlsx(doc);

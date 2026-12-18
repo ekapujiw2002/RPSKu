@@ -1,7 +1,8 @@
 import type { RpsDocument } from '../types/rps';
+import { apiUrl } from './basePath';
 
 export async function downloadEvaluasiXlsx(doc: RpsDocument): Promise<void> {
-  const res = await fetch('/api/rps/evaluasi-xlsx', {
+  const res = await fetch(apiUrl('/api/rps/evaluasi-xlsx'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(doc),

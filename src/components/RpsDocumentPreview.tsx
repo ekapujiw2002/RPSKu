@@ -18,6 +18,7 @@ import type {
 import { downloadRpsDocx } from '../utils/exportDocx';
 import { downloadEvaluasiXlsx } from '../utils/exportEvaluasiXlsx';
 import { downloadRpsMarkdown } from '../utils/exportMarkdown';
+import { useConfirm } from './ConfirmDialogProvider';
 
 interface RpsDocumentPreviewProps {
   doc: RpsDocument;
@@ -276,6 +277,7 @@ export function RpsDocumentPreview({
   onOpenEvaluasi,
   onPrint,
 }: RpsDocumentPreviewProps) {
+  const confirm = useConfirm();
   const [isExportingDocx, setIsExportingDocx] = useState(false);
   const [isExportingXlsx, setIsExportingXlsx] = useState(false);
 
@@ -288,7 +290,26 @@ export function RpsDocumentPreview({
     [doc.tabelKuliah],
   );
 
+  const handleExportMarkdown = async () => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Simpan Dokumen Markdown (.md)?',
+      message: `Baca dan unduh berkas Markdown (.md) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh Markdown',
+    });
+    if (!ok) return;
+    downloadRpsMarkdown(doc);
+  };
+
   const handleExportDocx = async () => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Simpan Dokumen Word (.docx)?',
+      message: `Baca dan susun dokumen Microsoft Word (.docx) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh DOCX',
+    });
+    if (!ok) return;
+
     setIsExportingDocx(true);
     try {
       await downloadRpsDocx(doc);
@@ -298,6 +319,14 @@ export function RpsDocumentPreview({
   };
 
   const handleExportXlsx = async () => {
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Ekspor Evaluasi Ketercapaian (.xlsx)?',
+      message: `Baca dan buat file Excel evaluasi ketercapaian CPL (.xlsx) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh XLSX',
+    });
+    if (!ok) return;
+
     setIsExportingXlsx(true);
     try {
       await downloadEvaluasiXlsx(doc);
@@ -340,7 +369,7 @@ export function RpsDocumentPreview({
           </button>
           <button
             type="button"
-            onClick={() => downloadRpsMarkdown(doc)}
+            onClick={() => void handleExportMarkdown()}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <FileCode2 className="h-3.5 w-3.5" />

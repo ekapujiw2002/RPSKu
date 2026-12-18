@@ -26,6 +26,7 @@ import { IdentitasCpSection } from './editor/IdentitasCpSection';
 import { PengampuPustakaSection } from './editor/PengampuPustakaSection';
 import { TabelKuliahSapSection } from './editor/TabelKuliahSapSection';
 import { TugasRubrikPengesahanSection } from './editor/TugasRubrikPengesahanSection';
+import { useConfirm } from './ConfirmDialogProvider';
 
 export type EditorSectionKey =
   | 'identitas'
@@ -70,6 +71,7 @@ export function RpsEditor({
   onOpenPreview,
   onOpenEvaluasi,
 }: RpsEditorProps) {
+  const confirm = useConfirm();
   const [activeSection, setActiveSection] = useState<EditorSectionKey>('identitas');
   const [exportOpen, setExportOpen] = useState(false);
   const [isExportingDocx, setIsExportingDocx] = useState(false);
@@ -92,7 +94,16 @@ export function RpsEditor({
     0,
   );
 
-  const handleDownloadJson = () => {
+  const handleDownloadJson = async () => {
+    setExportOpen(false);
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Ekspor Cadangan JSON?',
+      message: `Baca dan unduh berkas cadangan JSON untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh JSON',
+    });
+    if (!ok) return;
+
     const blob = new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -101,26 +112,53 @@ export function RpsEditor({
     a.download = `rps-${slug}.json`;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const handleDownloadMarkdown = async () => {
     setExportOpen(false);
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Simpan Dokumen Markdown (.md)?',
+      message: `Baca dan unduh berkas Markdown (.md) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh Markdown',
+    });
+    if (!ok) return;
+    downloadRpsMarkdown(doc);
   };
 
   const handleDownloadDocx = async () => {
+    setExportOpen(false);
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Simpan Dokumen Word (.docx)?',
+      message: `Baca dan susun dokumen Microsoft Word (.docx) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh DOCX',
+    });
+    if (!ok) return;
+
     setIsExportingDocx(true);
     try {
       await downloadRpsDocx(doc);
     } finally {
       setIsExportingDocx(false);
-      setExportOpen(false);
     }
   };
 
   const handleDownloadEvaluasiXlsx = async () => {
+    setExportOpen(false);
+    const ok = await confirm({
+      operation: 'read',
+      title: 'Ekspor Evaluasi Ketercapaian (.xlsx)?',
+      message: `Baca dan buat file Excel evaluasi ketercapaian CPL (.xlsx) untuk "${doc.identitas.namaMataKuliah}"?`,
+      confirmLabel: 'Ya, Unduh XLSX',
+    });
+    if (!ok) return;
+
     setIsExportingXlsx(true);
     try {
       await downloadEvaluasiXlsx(doc);
     } finally {
       setIsExportingXlsx(false);
-      setExportOpen(false);
     }
   };
 
@@ -196,10 +234,7 @@ export function RpsEditor({
                 </button>
                 <button
                   type="button"
-                  onClick={() => {
-                    downloadRpsMarkdown(doc);
-                    setExportOpen(false);
-                  }}
+                  onClick={() => void handleDownloadMarkdown()}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
                 >
                   <FileCode2 className="h-3.5 w-3.5 text-slate-500" />
@@ -228,7 +263,7 @@ export function RpsEditor({
                 <div className="my-1 border-t border-slate-100" />
                 <button
                   type="button"
-                  onClick={handleDownloadJson}
+                  onClick={() => void handleDownloadJson()}
                   className="flex w-full items-center gap-2.5 px-3.5 py-2 text-left text-xs text-slate-700 hover:bg-slate-50"
                 >
                   <Download className="h-3.5 w-3.5 text-slate-500" />

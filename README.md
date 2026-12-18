@@ -246,6 +246,7 @@ SQLITE_DB_PATH=data/rpsku.sqlite
 ```
 
 - `SQLITE_DB_PATH`: Lokasi berkas database SQLite (relatif terhadap root proyek atau path absolut). Secara default mengarah ke `data/rpsku.sqlite`.
+- `APP_BASE_PATH`: Relative path / subpath hosting aplikasi (default `/` untuk root; isi `/rpsku` apabila aplikasi dihosting di `https://sw.mdp.net.id/rpsku`). Setelah mengubah nilai ini pada `.env`, jalankan ulang `npm run build` sebelum `npm run start`.
 
 ### Skema Tabel Relasional
 Database terdiri dari **16 tabel** dengan relasi *cascade delete* (`ON DELETE CASCADE`) dan kunci utama komposit `(rps_id, id)` untuk menjaga isolasi data antar dokumen:
@@ -347,8 +348,9 @@ Karena seluruh data disimpan di berkas `SQLITE_DB_PATH` (`data/rpsku.sqlite`), *
    PORT=3000
    NODE_ENV=production
    SQLITE_DB_PATH=/var/lib/rpsku/rpsku.sqlite
+   APP_BASE_PATH=/rpsku
    ```
-   *(Pastikan direktori `/var/lib/rpsku` dapat ditulisi oleh user aplikasi).*
+   *(Gunakan `APP_BASE_PATH=/` jika dihosting di domain root, atau `/rpsku` untuk `https://sw.mdp.net.id/rpsku`. Jalankan ulang `npm run build` setiap kali mengubah `APP_BASE_PATH`, dan pastikan direktori `/var/lib/rpsku` dapat ditulisi oleh user aplikasi).*
 3. **Jalankan dengan PM2** agar tetap aktif di latar belakang:
    ```bash
    npm install -g pm2
@@ -356,16 +358,20 @@ Karena seluruh data disimpan di berkas `SQLITE_DB_PATH` (`data/rpsku.sqlite`), *
    pm2 save
    pm2 startup
    ```
-4. **Konfigurasi Reverse Proxy Nginx** (dengan HTTPS via Certbot):
+4. **Konfigurasi Reverse Proxy Nginx** (contoh hosting pada subpath `https://sw.mdp.net.id/rpsku`):
    ```nginx
    server {
-       listen 80;
-       server_name rpsku.kampusanda.ac.id;
+       listen 443 ssl;
+       server_name sw.mdp.net.id;
 
        client_max_body_size 10M;
 
-       location / {
-           proxy_pass http://127.0.0.1:3000;
+       location = /rpsku {
+           return 301 /rpsku/;
+       }
+
+       location /rpsku/ {
+           proxy_pass http://127.0.0.1:3000/rpsku/;
            proxy_http_version 1.1;
            proxy_set_header Host $host;
            proxy_set_header X-Real-IP $remote_addr;

@@ -9,6 +9,7 @@ import {
   SelectWithFallback,
   SubCpmkMultiSelect,
 } from './FieldControls';
+import { useConfirm } from '../ConfirmDialogProvider';
 
 interface TabelKuliahSapSectionProps {
   doc: RpsDocument;
@@ -58,10 +59,20 @@ function buildSoalOptions(doc: RpsDocument) {
 }
 
 export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSectionProps) {
+  const confirm = useConfirm();
+
   if (mode === 'tabel-kuliah') {
     const soalOptions = buildSoalOptions(doc);
-    const addRow = (tipe: TabelKuliahRow['tipe'] = 'kuliah') => {
+    const addRow = async (tipe: TabelKuliahRow['tipe'] = 'kuliah') => {
       const nextNum = doc.tabelKuliah.length + 1;
+      const ok = await confirm({
+        operation: 'create',
+        title: tipe === 'kuliah' ? 'Tambah Baris Pertemuan?' : 'Tambah Baris UTS / UAS?',
+        message: `Tambahkan baris ${tipe === 'kuliah' ? 'kuliah' : 'ujian'} baru untuk pertemuan ke-${nextNum}?`,
+        confirmLabel: 'Ya, Tambahkan',
+      });
+      if (!ok) return;
+
       onChange({
         ...doc,
         tabelKuliah: [
@@ -69,13 +80,57 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
           {
             id: `tk-${Date.now()}`,
             pertemuanKe: String(nextNum),
-            pokokBahasan: tipe === 'uts' ? 'UJIAN TENGAH SEMESTER (UTS)' : tipe === 'uas' ? 'UJIAN AKHIR SEMESTER (UAS)' : '',
+            pokokBahasan:
+              tipe === 'uts'
+                ? 'UJIAN TENGAH SEMESTER (UTS)'
+                : tipe === 'uas'
+                  ? 'UJIAN AKHIR SEMESTER (UAS)'
+                  : '',
             tugasMembaca: '-',
             soal: tipe === 'uts' ? 'UTS' : tipe === 'uas' ? 'UAS' : '-',
             tipe,
           },
         ],
       });
+    };
+
+    const deleteRow = async (row: TabelKuliahRow) => {
+      const ok = await confirm({
+        operation: 'delete',
+        title: 'Hapus Baris Tabel Kuliah?',
+        message: `Hapus baris pertemuan ke-${row.pertemuanKe}${row.pokokBahasan ? ` ("${row.pokokBahasan}")` : ''}?`,
+        confirmLabel: 'Ya, Hapus Baris',
+      });
+      if (!ok) return;
+      onChange({
+        ...doc,
+        tabelKuliah: doc.tabelKuliah.filter((x) => x.id !== row.id),
+      });
+    };
+
+    const changeRowTipe = async (
+      idx: number,
+      row: TabelKuliahRow,
+      nextTipe: TabelKuliahRow['tipe'],
+    ) => {
+      if (nextTipe === row.tipe) return;
+      const ok = await confirm({
+        operation: 'update',
+        title: 'Ubah Jenis Pertemuan?',
+        message: `Ubah jenis baris pertemuan ke-${row.pertemuanKe} dari "${row.tipe.toUpperCase()}" menjadi "${nextTipe.toUpperCase()}"?`,
+        confirmLabel: 'Ya, Ubah Jenis',
+      });
+      if (!ok) return;
+
+      const next = [...doc.tabelKuliah];
+      const autoSoal =
+        nextTipe === 'uts' && (!row.soal || row.soal === '-')
+          ? 'UTS'
+          : nextTipe === 'uas' && (!row.soal || row.soal === '-')
+            ? 'UAS'
+            : row.soal;
+      next[idx] = { ...row, tipe: nextTipe, soal: autoSoal };
+      onChange({ ...doc, tabelKuliah: next });
     };
 
     return (
@@ -92,7 +147,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
           <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={() => addRow('kuliah')}
+              onClick={() => void addRow('kuliah')}
               className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -100,7 +155,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
             </button>
             <button
               type="button"
-              onClick={() => addRow('uts')}
+              onClick={() => void addRow('uts')}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
             >
               + UTS / UAS
@@ -141,18 +196,9 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                     <select
                       className={`${inputCls} text-xs`}
                       value={row.tipe}
-                      onChange={(e) => {
-                        const nextTipe = e.target.value as TabelKuliahRow['tipe'];
-                        const next = [...doc.tabelKuliah];
-                        const autoSoal =
-                          nextTipe === 'uts' && (!row.soal || row.soal === '-')
-                            ? 'UTS'
-                            : nextTipe === 'uas' && (!row.soal || row.soal === '-')
-                              ? 'UAS'
-                              : row.soal;
-                        next[idx] = { ...row, tipe: nextTipe, soal: autoSoal };
-                        onChange({ ...doc, tabelKuliah: next });
-                      }}
+                      onChange={(e) =>
+                        void changeRowTipe(idx, row, e.target.value as TabelKuliahRow['tipe'])
+                      }
                     >
                       <option value="kuliah">Kuliah</option>
                       <option value="uts">UTS</option>
@@ -202,12 +248,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                     <button
                       type="button"
                       aria-label="Hapus baris pertemuan"
-                      onClick={() =>
-                        onChange({
-                          ...doc,
-                          tabelKuliah: doc.tabelKuliah.filter((x) => x.id !== row.id),
-                        })
-                      }
+                      onClick={() => void deleteRow(row)}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -229,7 +270,15 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
   );
   const isSapValid = Math.abs(totalSapBobot - 100) < 0.01;
 
-  const addGroup = () => {
+  const addGroup = async () => {
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Pokok Bahasan SAP?',
+      message: `Tambahkan kelompok Satuan Acara Pengajaran (SAP #${doc.sapGroups.length + 1})?`,
+      confirmLabel: 'Ya, Tambah Kelompok SAP',
+    });
+    if (!ok) return;
+
     const newGroup: SapGroup = {
       id: `sap-g-${Date.now()}`,
       pokokBahasan: 'Pokok Bahasan Baru',
@@ -258,14 +307,36 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
     onChange({ ...doc, sapGroups: [...doc.sapGroups, newGroup] });
   };
 
+  const deleteGroup = async (group: SapGroup, gIdx: number) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Kelompok Pokok Bahasan SAP?',
+      message: `Hapus kelompok SAP #${gIdx + 1} ("${group.pokokBahasan || 'Tanpa Judul'}") beserta seluruh baris pertemuannya?`,
+      confirmLabel: 'Ya, Hapus Kelompok',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      sapGroups: doc.sapGroups.filter((x) => x.id !== group.id),
+    });
+  };
+
   const updateGroup = (groupIdx: number, updated: SapGroup) => {
     const next = [...doc.sapGroups];
     next[groupIdx] = updated;
     onChange({ ...doc, sapGroups: next });
   };
 
-  const addPertemuan = (groupIdx: number) => {
+  const addPertemuan = async (groupIdx: number) => {
     const g = doc.sapGroups[groupIdx];
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Baris Pertemuan SAP?',
+      message: `Tambahkan baris pertemuan baru ke-${g.pertemuan.length + 1} pada pokok bahasan "${g.pokokBahasan}"?`,
+      confirmLabel: 'Ya, Tambah Baris',
+    });
+    if (!ok) return;
+
     const p: SapPertemuan = {
       id: `sap-p-${Date.now()}`,
       nomorPertemuan: String(g.pertemuan.length + 1),
@@ -285,6 +356,20 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
       bobotPenilaian: 0,
     };
     updateGroup(groupIdx, { ...g, pertemuan: [...g.pertemuan, p] });
+  };
+
+  const deletePertemuan = async (groupIdx: number, group: SapGroup, p: SapPertemuan) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Baris Pertemuan SAP?',
+      message: `Hapus pertemuan "${p.nomorPertemuan}" dari pokok bahasan "${group.pokokBahasan}"?`,
+      confirmLabel: 'Ya, Hapus Pertemuan',
+    });
+    if (!ok) return;
+    updateGroup(groupIdx, {
+      ...group,
+      pertemuan: group.pertemuan.filter((x) => x.id !== p.id),
+    });
   };
 
   return (
@@ -313,7 +398,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
           </span>
           <button
             type="button"
-            onClick={addGroup}
+            onClick={() => void addGroup()}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -360,7 +445,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => addPertemuan(gIdx)}
+                  onClick={() => void addPertemuan(gIdx)}
                   className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
                 >
                   <Plus className="h-3.5 w-3.5" />
@@ -369,12 +454,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                 <button
                   type="button"
                   aria-label="Hapus kelompok SAP"
-                  onClick={() =>
-                    onChange({
-                      ...doc,
-                      sapGroups: doc.sapGroups.filter((x) => x.id !== group.id),
-                    })
-                  }
+                  onClick={() => void deleteGroup(group, gIdx)}
                   className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -443,12 +523,7 @@ export function TabelKuliahSapSection({ doc, mode, onChange }: TabelKuliahSapSec
                       <button
                         type="button"
                         aria-label="Hapus pertemuan SAP"
-                        onClick={() =>
-                          updateGroup(gIdx, {
-                            ...group,
-                            pertemuan: group.pertemuan.filter((x) => x.id !== p.id),
-                          })
-                        }
+                        onClick={() => void deletePertemuan(gIdx, group, p)}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                       >
                         <Trash2 className="h-4 w-4" />

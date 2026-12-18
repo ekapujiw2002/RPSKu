@@ -9,6 +9,7 @@ import {
   StringNumberSelect,
 } from './FieldControls';
 import { RubrikEditorSection } from './RubrikEditorSection';
+import { useConfirm } from '../ConfirmDialogProvider';
 
 interface TugasRubrikPengesahanProps {
   doc: RpsDocument;
@@ -54,6 +55,8 @@ const KRITERIA_RUBRIK_PRESETS = [
 ];
 
 export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubrikPengesahanProps) {
+  const confirm = useConfirm();
+
   if (mode === 'tugas') {
     const cpmkOptions = doc.cpmkList.map((c) => ({ value: c.kode, label: c.kode }));
     const subCpmkOptions = doc.subCpmkList.map((s) => ({ value: s.kode, label: s.kode }));
@@ -64,10 +67,19 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
     }));
     const allKriteriaOptions = [...KRITERIA_RUBRIK_PRESETS, ...rubrikExtraOptions];
 
-    const addTugas = () => {
+    const addTugas = async () => {
+      const judul = `Tugas ke-${doc.rencanaTugas.length + 1}`;
+      const ok = await confirm({
+        operation: 'create',
+        title: 'Tambah Rencana Tugas / Kuis?',
+        message: `Tambahkan rencana tugas baru (${judul})?`,
+        confirmLabel: 'Ya, Tambah Tugas',
+      });
+      if (!ok) return;
+
       const next: RencanaTugasItem = {
         id: `rt-${Date.now()}`,
-        judul: `Tugas ke-${doc.rencanaTugas.length + 1}`,
+        judul,
         pertemuanKe: 'Pertemuan ke-1',
         pemetaanCpmk: [
           {
@@ -85,6 +97,20 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
       onChange({ ...doc, rencanaTugas: [...doc.rencanaTugas, next] });
     };
 
+    const deleteTugas = async (tugas: RencanaTugasItem) => {
+      const ok = await confirm({
+        operation: 'delete',
+        title: 'Hapus Rencana Tugas / Kuis?',
+        message: `Hapus "${tugas.judul || 'Tugas'}" beserta seluruh pemetaan CPMK dan soalnya?`,
+        confirmLabel: 'Ya, Hapus Tugas',
+      });
+      if (!ok) return;
+      onChange({
+        ...doc,
+        rencanaTugas: doc.rencanaTugas.filter((x) => x.id !== tugas.id),
+      });
+    };
+
     return (
       <div className="space-y-6">
         <div className="flex items-center justify-between gap-4 border-b border-slate-200 pb-3">
@@ -98,7 +124,7 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
           </div>
           <button
             type="button"
-            onClick={addTugas}
+            onClick={() => void addTugas()}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -149,12 +175,7 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                   <button
                     type="button"
                     aria-label="Hapus rencana tugas"
-                    onClick={() =>
-                      onChange({
-                        ...doc,
-                        rencanaTugas: doc.rencanaTugas.filter((x) => x.id !== tugas.id),
-                      })
-                    }
+                    onClick={() => void deleteTugas(tugas)}
                     className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                   >
                     <Trash2 className="h-4 w-4" />
@@ -169,7 +190,14 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={async () => {
+                        const ok = await confirm({
+                          operation: 'create',
+                          title: 'Tambah Baris Pemetaan CPMK?',
+                          message: `Tambahkan baris pemetaan CPMK baru ke dalam "${tugas.judul}"?`,
+                          confirmLabel: 'Ya, Tambah Baris',
+                        });
+                        if (!ok) return;
                         updateTugas({
                           pemetaanCpmk: [
                             ...tugas.pemetaanCpmk,
@@ -182,8 +210,8 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                               kriteria: 'Menggunakan Tabel R5',
                             },
                           ],
-                        })
-                      }
+                        });
+                      }}
                       className="text-xs font-medium text-red-700 hover:underline"
                     >
                       + Tambah Baris Pemetaan
@@ -251,11 +279,18 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                           <button
                             type="button"
                             aria-label="Hapus baris pemetaan"
-                            onClick={() =>
+                            onClick={async () => {
+                              const ok = await confirm({
+                                operation: 'delete',
+                                title: 'Hapus Baris Pemetaan CPMK?',
+                                message: `Hapus baris pemetaan ${row.subCpmk || row.cpmk || ''} dari "${tugas.judul}"?`,
+                                confirmLabel: 'Ya, Hapus',
+                              });
+                              if (!ok) return;
                               updateTugas({
                                 pemetaanCpmk: tugas.pemetaanCpmk.filter((x) => x.id !== row.id),
-                              })
-                            }
+                              });
+                            }}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-red-700"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -274,7 +309,14 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                     </span>
                     <button
                       type="button"
-                      onClick={() =>
+                      onClick={async () => {
+                        const ok = await confirm({
+                          operation: 'create',
+                          title: 'Tambah Baris Soft Skill?',
+                          message: `Tambahkan baris penilaian soft skill baru ke "${tugas.judul}"?`,
+                          confirmLabel: 'Ya, Tambah Baris',
+                        });
+                        if (!ok) return;
                         updateTugas({
                           pemetaanSoftSkill: [
                             ...tugas.pemetaanSoftSkill,
@@ -287,8 +329,8 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                               kriteria: 'Menggunakan rubrik percaya diri (Tabel R1)',
                             },
                           ],
-                        })
-                      }
+                        });
+                      }}
                       className="text-xs font-medium text-red-700 hover:underline"
                     >
                       + Tambah Baris Soft Skill
@@ -361,13 +403,20 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                             <button
                               type="button"
                               aria-label="Hapus baris soft skill"
-                              onClick={() =>
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  operation: 'delete',
+                                  title: 'Hapus Baris Soft Skill?',
+                                  message: `Hapus baris soft skill ${row.subCpmk || ''} dari "${tugas.judul}"?`,
+                                  confirmLabel: 'Ya, Hapus',
+                                });
+                                if (!ok) return;
                                 updateTugas({
                                   pemetaanSoftSkill: tugas.pemetaanSoftSkill.filter(
                                     (x) => x.id !== row.id,
                                   ),
-                                })
-                              }
+                                });
+                              }}
                               className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-red-700"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -478,20 +527,28 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
           </div>
           <button
             type="button"
-            onClick={() =>
+            onClick={async () => {
+              const nextRevKe = String(doc.riwayatRevisi.length + 1);
+              const ok = await confirm({
+                operation: 'create',
+                title: 'Tambah Riwayat Revisi?',
+                message: `Tambahkan catatan riwayat perubahan dokumen untuk Revisi ke-${nextRevKe}?`,
+                confirmLabel: 'Ya, Tambah Riwayat',
+              });
+              if (!ok) return;
               onChange({
                 ...doc,
                 riwayatRevisi: [
                   ...doc.riwayatRevisi,
                   {
                     id: `rev-${Date.now()}`,
-                    revisiKe: String(doc.riwayatRevisi.length + 1),
+                    revisiKe: nextRevKe,
                     tanggalRevisi: getTodayIndonesianDate(),
                     uraianRevisi: '',
                   },
                 ],
-              })
-            }
+              });
+            }}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -553,12 +610,19 @@ export function TugasRubrikPengesahanSection({ doc, mode, onChange }: TugasRubri
                     <button
                       type="button"
                       aria-label="Hapus riwayat"
-                      onClick={() =>
+                      onClick={async () => {
+                        const ok = await confirm({
+                          operation: 'delete',
+                          title: 'Hapus Catatan Riwayat Revisi?',
+                          message: `Hapus riwayat Revisi ke-${rev.revisiKe || '-'}?`,
+                          confirmLabel: 'Ya, Hapus',
+                        });
+                        if (!ok) return;
                         onChange({
                           ...doc,
                           riwayatRevisi: doc.riwayatRevisi.filter((x) => x.id !== rev.id),
-                        })
-                      }
+                        });
+                      }}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />

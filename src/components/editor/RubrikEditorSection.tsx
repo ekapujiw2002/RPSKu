@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { DEFAULT_RUBRIK_PENILAIAN } from '../../data/sampleRps';
 import type { RubrikAspekSkor, RubrikPenilaian } from '../../types/rps';
+import { useConfirm } from '../ConfirmDialogProvider';
 
 interface RubrikEditorSectionProps {
   rubrikPenilaian: RubrikPenilaian[];
@@ -136,11 +137,11 @@ function getAspectCount(rubrik: RubrikPenilaian): number {
 }
 
 export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorSectionProps) {
+  const confirm = useConfirm();
   const [collapsedIds, setCollapsedIds] = useState<Record<string, boolean>>({});
   const [bulkModeIds, setBulkModeIds] = useState<Record<string, boolean>>({});
   const [newTipe, setNewTipe] = useState<RubrikPenilaian['tipe']>('indikator-4');
   const [templateToAdd, setTemplateToAdd] = useState('');
-  const [confirmReset, setConfirmReset] = useState(false);
 
   const toggleCollapsed = (id: string) => {
     setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -161,17 +162,49 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
     onChange(next);
   };
 
-  const moveRubrik = (rIdx: number, dir: -1 | 1) => {
+  const handleChangeRubrikFormat = async (
+    rIdx: number,
+    rubrik: RubrikPenilaian,
+    nextTipe: RubrikPenilaian['tipe'],
+  ) => {
+    if (nextTipe === rubrik.tipe) return;
+    const ok = await confirm({
+      operation: 'update',
+      title: 'Ubah Format Rubrik Penilaian?',
+      message: `Ubah format "${rubrik.kode || 'Rubrik'}" dari "${TIPE_LABELS[rubrik.tipe]}" menjadi "${TIPE_LABELS[nextTipe]}"? Struktur kolom rubrik akan disesuaikan.`,
+      confirmLabel: 'Ya, Ubah Format',
+    });
+    if (!ok) return;
+    updateRubrikAt(rIdx, convertRubrikType(rubrik, nextTipe));
+  };
+
+  const moveRubrik = async (rIdx: number, dir: -1 | 1) => {
     const target = rIdx + dir;
     if (target < 0 || target >= rubrikPenilaian.length) return;
+    const rubrik = rubrikPenilaian[rIdx];
+    const ok = await confirm({
+      operation: 'update',
+      title: dir < 0 ? 'Naikkan Urutan Rubrik?' : 'Turunkan Urutan Rubrik?',
+      message: `Pindahkan "${rubrik.kode || 'Rubrik'}" ${dir < 0 ? 'ke atas' : 'ke bawah'} menjadi posisi #${target + 1}?`,
+      confirmLabel: 'Ya, Pindahkan',
+    });
+    if (!ok) return;
     const next = [...rubrikPenilaian];
     const [moved] = next.splice(rIdx, 1);
     next.splice(target, 0, moved);
     onChange(next);
   };
 
-  const duplicateRubrik = (rIdx: number) => {
+  const duplicateRubrik = async (rIdx: number) => {
     const src = rubrikPenilaian[rIdx];
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Duplikat Rubrik Penilaian?',
+      message: `Buat salinan dari "${src.kode} — ${src.judul}" sebagai Tabel R${rubrikPenilaian.length + 1}?`,
+      confirmLabel: 'Ya, Duplikat',
+    });
+    if (!ok) return;
+
     const copy: RubrikPenilaian = {
       ...structuredClone(src),
       id: `rubrik-${Date.now()}`,
@@ -184,16 +217,44 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
     setCollapsedIds((prev) => ({ ...prev, [copy.id]: false }));
   };
 
-  const handleAddNew = () => {
+  const deleteRubrik = async (rubrik: RubrikPenilaian) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Rubrik Penilaian?',
+      message: `Hapus "${rubrik.kode || 'Rubrik'} — ${rubrik.judul || 'Tanpa Judul'}" beserta seluruh aspek penilaiannya?`,
+      confirmLabel: 'Ya, Hapus Rubrik',
+    });
+    if (!ok) return;
+    onChange(rubrikPenilaian.filter((x) => x.id !== rubrik.id));
+  };
+
+  const handleAddNew = async () => {
+    const nextCode = `Tabel R${rubrikPenilaian.length + 1}`;
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Rubrik Penilaian Baru?',
+      message: `Tambahkan ${nextCode} dengan format "${TIPE_LABELS[newTipe]}"?`,
+      confirmLabel: 'Ya, Tambah Rubrik',
+    });
+    if (!ok) return;
+
     const created = createNewRubrik(newTipe, rubrikPenilaian.length + 1);
     onChange([...rubrikPenilaian, created]);
     setCollapsedIds((prev) => ({ ...prev, [created.id]: false }));
   };
 
-  const handleAddFromTemplate = (templateId: string) => {
+  const handleAddFromTemplate = async (templateId: string) => {
     setTemplateToAdd('');
     const found = DEFAULT_RUBRIK_PENILAIAN.find((r) => r.id === templateId);
     if (!found) return;
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Sisipkan Template Rubrik Standar?',
+      message: `Tambahkan template "${found.kode} — ${found.judul}" ke daftar rubrik RPS?`,
+      confirmLabel: 'Ya, Sisipkan',
+    });
+    if (!ok) return;
+
     const clone: RubrikPenilaian = {
       ...structuredClone(found),
       id: `rubrik-${Date.now()}`,
@@ -202,11 +263,19 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
     setCollapsedIds((prev) => ({ ...prev, [clone.id]: false }));
   };
 
-  const handleResetDefaults = () => {
+  const handleResetDefaults = async () => {
+    const ok = await confirm({
+      operation: 'update',
+      title: 'Pulihkan Rubrik R1–R8 Standar?',
+      message:
+        'Seluruh daftar rubrik saat ini akan diganti dengan set rubrik standar R1–R8 bawaan. Perubahan khusus Anda pada rubrik akan tertimpa.',
+      confirmLabel: 'Ya, Pulihkan R1–R8',
+    });
+    if (!ok) return;
+
     const fresh = structuredClone(DEFAULT_RUBRIK_PENILAIAN);
     onChange(fresh);
     setCollapsedIds({});
-    setConfirmReset(false);
   };
 
   const moveArrayItem = <T,>(arr: T[], idx: number, dir: -1 | 1): T[] => {
@@ -249,34 +318,14 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
               Ringkas Semua
             </button>
 
-            {!confirmReset ? (
-              <button
-                type="button"
-                onClick={() => setConfirmReset(true)}
-                className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                Pulihkan R1–R8 Standar
-              </button>
-            ) : (
-              <div className="inline-flex items-center gap-1.5 rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs">
-                <span className="font-medium text-amber-900">Reset semua rubrik?</span>
-                <button
-                  type="button"
-                  onClick={handleResetDefaults}
-                  className="rounded bg-red-800 px-2 py-0.5 font-medium text-white hover:bg-red-900"
-                >
-                  Ya
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmReset(false)}
-                  className="rounded border border-slate-300 bg-white px-2 py-0.5 font-medium text-slate-700 hover:bg-slate-50"
-                >
-                  Batal
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => void handleResetDefaults()}
+              className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Pulihkan R1–R8 Standar
+            </button>
           </div>
         </div>
 
@@ -295,7 +344,7 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
             </select>
             <button
               type="button"
-              onClick={handleAddNew}
+              onClick={() => void handleAddNew()}
               className="inline-flex items-center gap-1.5 rounded-md bg-red-800 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-900"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -308,7 +357,7 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
               aria-label="Sisipkan Template Rubrik Standar"
               className="rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-700 focus:border-red-700 focus:outline-none"
               value={templateToAdd}
-              onChange={(e) => handleAddFromTemplate(e.target.value)}
+              onChange={(e) => void handleAddFromTemplate(e.target.value)}
             >
               <option value="">+ Sisipkan dari Template R1–R8...</option>
               {DEFAULT_RUBRIK_PENILAIAN.map((tpl) => (
@@ -396,7 +445,7 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                     type="button"
                     aria-label={`Pindahkan ${rubrik.kode} ke atas`}
                     disabled={rIdx === 0}
-                    onClick={() => moveRubrik(rIdx, -1)}
+                    onClick={() => void moveRubrik(rIdx, -1)}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/70 disabled:opacity-30"
                   >
                     <ArrowUp className="h-3.5 w-3.5" />
@@ -405,7 +454,7 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                     type="button"
                     aria-label={`Pindahkan ${rubrik.kode} ke bawah`}
                     disabled={rIdx === rubrikPenilaian.length - 1}
-                    onClick={() => moveRubrik(rIdx, 1)}
+                    onClick={() => void moveRubrik(rIdx, 1)}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/70 disabled:opacity-30"
                   >
                     <ArrowDown className="h-3.5 w-3.5" />
@@ -414,7 +463,7 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                     type="button"
                     aria-label={`Duplikat ${rubrik.kode}`}
                     title="Duplikat rubrik ini"
-                    onClick={() => duplicateRubrik(rIdx)}
+                    onClick={() => void duplicateRubrik(rIdx)}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
                   >
                     <Copy className="h-3.5 w-3.5" />
@@ -423,9 +472,7 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                     type="button"
                     aria-label={`Hapus ${rubrik.kode}`}
                     title="Hapus rubrik"
-                    onClick={() =>
-                      onChange(rubrikPenilaian.filter((x) => x.id !== rubrik.id))
-                    }
+                    onClick={() => void deleteRubrik(rubrik)}
                     className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -470,9 +517,10 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                         className={inputCls}
                         value={rubrik.tipe}
                         onChange={(e) =>
-                          updateRubrikAt(
+                          void handleChangeRubrikFormat(
                             rIdx,
-                            convertRubrikType(rubrik, e.target.value as RubrikPenilaian['tipe']),
+                            rubrik,
+                            e.target.value as RubrikPenilaian['tipe'],
                           )
                         }
                       >
@@ -507,12 +555,19 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                           </button>
                           <button
                             type="button"
-                            onClick={() =>
+                            onClick={async () => {
+                              const ok = await confirm({
+                                operation: 'create',
+                                title: 'Tambah Aspek Checklist?',
+                                message: `Tambahkan aspek penilaian baru ke dalam "${rubrik.kode}"?`,
+                                confirmLabel: 'Ya, Tambah Aspek',
+                              });
+                              if (!ok) return;
                               updateRubrikAt(rIdx, {
                                 ...rubrik,
                                 itemsChecklist: [...(rubrik.itemsChecklist ?? []), ''],
-                              })
-                            }
+                              });
+                            }}
                             className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                           >
                             <Plus className="h-3.5 w-3.5" />
@@ -590,14 +645,21 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                               <button
                                 type="button"
                                 aria-label="Hapus aspek checklist"
-                                onClick={() =>
+                                onClick={async () => {
+                                  const ok = await confirm({
+                                    operation: 'delete',
+                                    title: 'Hapus Aspek Checklist?',
+                                    message: `Hapus aspek ke-${itemIdx + 1}${item.trim() ? ` ("${item.trim()}")` : ''} dari "${rubrik.kode}"?`,
+                                    confirmLabel: 'Ya, Hapus Aspek',
+                                  });
+                                  if (!ok) return;
                                   updateRubrikAt(rIdx, {
                                     ...rubrik,
                                     itemsChecklist: (rubrik.itemsChecklist ?? []).filter(
                                       (_, idx) => idx !== itemIdx,
                                     ),
-                                  })
-                                }
+                                  });
+                                }}
                                 className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                               >
                                 <Trash2 className="h-3.5 w-3.5" />
@@ -624,15 +686,22 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                         </div>
                         <button
                           type="button"
-                          onClick={() =>
+                          onClick={async () => {
+                            const ok = await confirm({
+                              operation: 'create',
+                              title: 'Tambah Aspek Matriks?',
+                              message: `Tambahkan aspek penilaian baru ke dalam "${rubrik.kode}"?`,
+                              confirmLabel: 'Ya, Tambah Aspek',
+                            });
+                            if (!ok) return;
                             updateRubrikAt(rIdx, {
                               ...rubrik,
                               aspekMatriks: [
                                 ...(rubrik.aspekMatriks ?? []),
                                 { id: `${rubrik.id}-m-${Date.now()}`, aspek: '' },
                               ],
-                            })
-                          }
+                            });
+                          }}
                           className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
                         >
                           <Plus className="h-3.5 w-3.5" />
@@ -696,14 +765,21 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                             <button
                               type="button"
                               aria-label="Hapus aspek matriks"
-                              onClick={() =>
+                              onClick={async () => {
+                                const ok = await confirm({
+                                  operation: 'delete',
+                                  title: 'Hapus Aspek Matriks?',
+                                  message: `Hapus aspek ke-${itemIdx + 1}${item.aspek.trim() ? ` ("${item.aspek.trim()}")` : ''} dari "${rubrik.kode}"?`,
+                                  confirmLabel: 'Ya, Hapus Aspek',
+                                });
+                                if (!ok) return;
                                 updateRubrikAt(rIdx, {
                                   ...rubrik,
                                   aspekMatriks: (rubrik.aspekMatriks ?? []).filter(
                                     (x) => x.id !== item.id,
                                   ),
-                                })
-                              }
+                                });
+                              }}
                               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
@@ -723,7 +799,14 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                         </span>
                         <button
                           type="button"
-                          onClick={() => {
+                          onClick={async () => {
+                            const ok = await confirm({
+                              operation: 'create',
+                              title: 'Tambah Aspek Indikator?',
+                              message: `Tambahkan aspek penilaian indikator skor 4–1 baru ke "${rubrik.kode}"?`,
+                              confirmLabel: 'Ya, Tambah Aspek',
+                            });
+                            if (!ok) return;
                             const newAsp: RubrikAspekSkor = {
                               id: `${rubrik.id}-a-${Date.now()}`,
                               aspek: '',
@@ -808,14 +891,21 @@ export function RubrikEditorSection({ rubrikPenilaian, onChange }: RubrikEditorS
                                 <button
                                   type="button"
                                   aria-label={`Hapus aspek indikator ${aspIdx + 1}`}
-                                  onClick={() =>
+                                  onClick={async () => {
+                                    const ok = await confirm({
+                                      operation: 'delete',
+                                      title: 'Hapus Aspek Indikator?',
+                                      message: `Hapus aspek ke-${aspIdx + 1}${asp.aspek.trim() ? ` ("${asp.aspek.trim()}")` : ''} dari "${rubrik.kode}"?`,
+                                      confirmLabel: 'Ya, Hapus Aspek',
+                                    });
+                                    if (!ok) return;
                                     updateRubrikAt(rIdx, {
                                       ...rubrik,
                                       aspekIndikator: (rubrik.aspekIndikator ?? []).filter(
                                         (x) => x.id !== asp.id,
                                       ),
-                                    })
-                                  }
+                                    });
+                                  }}
                                   className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" />

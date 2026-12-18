@@ -1,6 +1,7 @@
 import { AlertTriangle, CheckCircle2, Plus, Trash2 } from 'lucide-react';
 import type { RpsDocument } from '../../types/rps';
 import { NumberSelect, SelectWithFallback, TimeRangeInput } from './FieldControls';
+import { useConfirm } from '../ConfirmDialogProvider';
 
 interface PengampuPustakaSectionProps {
   doc: RpsDocument;
@@ -35,8 +36,203 @@ const KOMPONEN_SUGGESTIONS = [
 ];
 
 export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSectionProps) {
+  const confirm = useConfirm();
   const totalBobotPenilaian = doc.penilaian.reduce((acc, p) => acc + (Number(p.bobot) || 0), 0);
   const isBobotValid = Math.abs(totalBobotPenilaian - 100) < 0.01;
+
+  const addAnggota = async () => {
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Anggota Tim Pengampu?',
+      message: 'Tambahkan baris anggota dosen pengampu baru?',
+      confirmLabel: 'Ya, Tambah Anggota',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      dosenPengampu: {
+        ...doc.dosenPengampu,
+        anggota: [...doc.dosenPengampu.anggota, ''],
+      },
+    });
+  };
+
+  const deleteAnggota = async (idx: number, nama: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Anggota Pengampu?',
+      message: `Hapus anggota dosen "${nama.trim() || `#${idx + 1}`}" dari daftar pengampu?`,
+      confirmLabel: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      dosenPengampu: {
+        ...doc.dosenPengampu,
+        anggota: doc.dosenPengampu.anggota.filter((_, i) => i !== idx),
+      },
+    });
+  };
+
+  const addPustakaUtama = async () => {
+    const kode = `BW${doc.pustaka.utama.length + 1}`;
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Pustaka Utama?',
+      message: `Tambahkan referensi pustaka utama baru dengan kode ${kode}?`,
+      confirmLabel: 'Ya, Tambah Pustaka',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      pustaka: {
+        ...doc.pustaka,
+        utama: [
+          ...doc.pustaka.utama,
+          { id: `bw-${Date.now()}`, kode, referensi: '' },
+        ],
+      },
+    });
+  };
+
+  const deletePustakaUtama = async (id: string, kode: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Pustaka Utama?',
+      message: `Hapus pustaka utama "${kode || 'referensi'}"?`,
+      confirmLabel: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      pustaka: {
+        ...doc.pustaka,
+        utama: doc.pustaka.utama.filter((x) => x.id !== id),
+      },
+    });
+  };
+
+  const addPustakaPendukung = async () => {
+    const kode = `BP${doc.pustaka.pendukung.length + 1}`;
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Pustaka Pendukung?',
+      message: `Tambahkan referensi pustaka pendukung baru dengan kode ${kode}?`,
+      confirmLabel: 'Ya, Tambah Pustaka',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      pustaka: {
+        ...doc.pustaka,
+        pendukung: [
+          ...doc.pustaka.pendukung,
+          { id: `bp-${Date.now()}`, kode, referensi: '' },
+        ],
+      },
+    });
+  };
+
+  const deletePustakaPendukung = async (id: string, kode: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Pustaka Pendukung?',
+      message: `Hapus pustaka pendukung "${kode || 'referensi'}"?`,
+      confirmLabel: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      pustaka: {
+        ...doc.pustaka,
+        pendukung: doc.pustaka.pendukung.filter((x) => x.id !== id),
+      },
+    });
+  };
+
+  const addKomponen = async () => {
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Komponen Penilaian?',
+      message: 'Tambahkan komponen penilaian baru pada Bagian E?',
+      confirmLabel: 'Ya, Tambah Komponen',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      penilaian: [
+        ...doc.penilaian,
+        { id: `pen-${Date.now()}`, komponen: 'Komponen Baru', bobot: 0 },
+      ],
+    });
+  };
+
+  const deleteKomponen = async (id: string, komponen: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Komponen Penilaian?',
+      message: `Hapus komponen penilaian "${komponen || 'Komponen'}"?`,
+      confirmLabel: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      penilaian: doc.penilaian.filter((x) => x.id !== id),
+    });
+  };
+
+  const addJadwal = async () => {
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Jadwal Konsultasi?',
+      message: 'Tambahkan baris jadwal konsultasi dosen baru?',
+      confirmLabel: 'Ya, Tambah Jadwal',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      jadwalKonsultasi: [
+        ...doc.jadwalKonsultasi,
+        { id: `jk-${Date.now()}`, hari: 'Senin - Jumat', jam: '10:00 - 15:00 WIB' },
+      ],
+    });
+  };
+
+  const deleteJadwal = async (id: string, hari: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Jadwal Konsultasi?',
+      message: `Hapus jadwal konsultasi "${hari || 'baris ini'}"?`,
+      confirmLabel: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      jadwalKonsultasi: doc.jadwalKonsultasi.filter((x) => x.id !== id),
+    });
+  };
+
+  const addSanksi = async () => {
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Butir Sanksi?',
+      message: `Tambahkan butir ketentuan sanksi ke-${doc.sanksi.length + 1}?`,
+      confirmLabel: 'Ya, Tambah Sanksi',
+    });
+    if (!ok) return;
+    onChange({ ...doc, sanksi: [...doc.sanksi, ''] });
+  };
+
+  const deleteSanksi = async (idx: number) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Butir Sanksi?',
+      message: `Hapus ketentuan sanksi nomor ${idx + 1}?`,
+      confirmLabel: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    onChange({ ...doc, sanksi: doc.sanksi.filter((_, i) => i !== idx) });
+  };
 
   return (
     <div className="space-y-10">
@@ -64,15 +260,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
             <label className={labelCls}>Anggota Tim Pengampu</label>
             <button
               type="button"
-              onClick={() =>
-                onChange({
-                  ...doc,
-                  dosenPengampu: {
-                    ...doc.dosenPengampu,
-                    anggota: [...doc.dosenPengampu.anggota, ''],
-                  },
-                })
-              }
+              onClick={() => void addAnggota()}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -101,15 +289,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
               <button
                 type="button"
                 aria-label="Hapus anggota"
-                onClick={() =>
-                  onChange({
-                    ...doc,
-                    dosenPengampu: {
-                      ...doc.dosenPengampu,
-                      anggota: doc.dosenPengampu.anggota.filter((_, i) => i !== idx),
-                    },
-                  })
-                }
+                onClick={() => void deleteAnggota(idx, nama)}
                 className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
               >
                 <Trash2 className="h-4 w-4" />
@@ -134,22 +314,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
             <h3 className="text-sm font-semibold text-slate-800">Pustaka Utama (BW)</h3>
             <button
               type="button"
-              onClick={() =>
-                onChange({
-                  ...doc,
-                  pustaka: {
-                    ...doc.pustaka,
-                    utama: [
-                      ...doc.pustaka.utama,
-                      {
-                        id: `bw-${Date.now()}`,
-                        kode: `BW${doc.pustaka.utama.length + 1}`,
-                        referensi: '',
-                      },
-                    ],
-                  },
-                })
-              }
+              onClick={() => void addPustakaUtama()}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -187,15 +352,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
                 <button
                   type="button"
                   aria-label="Hapus pustaka utama"
-                  onClick={() =>
-                    onChange({
-                      ...doc,
-                      pustaka: {
-                        ...doc.pustaka,
-                        utama: doc.pustaka.utama.filter((x) => x.id !== item.id),
-                      },
-                    })
-                  }
+                  onClick={() => void deletePustakaUtama(item.id, item.kode)}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -211,22 +368,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
             <h3 className="text-sm font-semibold text-slate-800">Pustaka Pendukung (BP)</h3>
             <button
               type="button"
-              onClick={() =>
-                onChange({
-                  ...doc,
-                  pustaka: {
-                    ...doc.pustaka,
-                    pendukung: [
-                      ...doc.pustaka.pendukung,
-                      {
-                        id: `bp-${Date.now()}`,
-                        kode: `BP${doc.pustaka.pendukung.length + 1}`,
-                        referensi: '',
-                      },
-                    ],
-                  },
-                })
-              }
+              onClick={() => void addPustakaPendukung()}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -264,15 +406,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
                 <button
                   type="button"
                   aria-label="Hapus pustaka pendukung"
-                  onClick={() =>
-                    onChange({
-                      ...doc,
-                      pustaka: {
-                        ...doc.pustaka,
-                        pendukung: doc.pustaka.pendukung.filter((x) => x.id !== item.id),
-                      },
-                    })
-                  }
+                  onClick={() => void deletePustakaPendukung(item.id, item.kode)}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -307,15 +441,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
             </span>
             <button
               type="button"
-              onClick={() =>
-                onChange({
-                  ...doc,
-                  penilaian: [
-                    ...doc.penilaian,
-                    { id: `pen-${Date.now()}`, komponen: 'Komponen Baru', bobot: 0 },
-                  ],
-                })
-              }
+              onClick={() => void addKomponen()}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -345,12 +471,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
                 <button
                   type="button"
                   aria-label="Hapus komponen penilaian"
-                  onClick={() =>
-                    onChange({
-                      ...doc,
-                      penilaian: doc.penilaian.filter((x) => x.id !== item.id),
-                    })
-                  }
+                  onClick={() => void deleteKomponen(item.id, item.komponen)}
                   className="text-slate-400 hover:text-red-700"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
@@ -389,15 +510,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
             </h2>
             <button
               type="button"
-              onClick={() =>
-                onChange({
-                  ...doc,
-                  jadwalKonsultasi: [
-                    ...doc.jadwalKonsultasi,
-                    { id: `jk-${Date.now()}`, hari: 'Senin - Jumat', jam: '10:00 - 15:00 WIB' },
-                  ],
-                })
-              }
+              onClick={() => void addJadwal()}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -434,12 +547,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
                 <button
                   type="button"
                   aria-label="Hapus jadwal"
-                  onClick={() =>
-                    onChange({
-                      ...doc,
-                      jadwalKonsultasi: doc.jadwalKonsultasi.filter((x) => x.id !== jk.id),
-                    })
-                  }
+                  onClick={() => void deleteJadwal(jk.id, jk.hari)}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -454,7 +562,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
             <h2 className="font-display text-base font-semibold text-slate-900">G. Sanksi</h2>
             <button
               type="button"
-              onClick={() => onChange({ ...doc, sanksi: [...doc.sanksi, ''] })}
+              onClick={() => void addSanksi()}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -478,9 +586,7 @@ export function PengampuPustakaSection({ doc, onChange }: PengampuPustakaSection
                 <button
                   type="button"
                   aria-label="Hapus sanksi"
-                  onClick={() =>
-                    onChange({ ...doc, sanksi: doc.sanksi.filter((_, i) => i !== idx) })
-                  }
+                  onClick={() => void deleteSanksi(idx)}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />

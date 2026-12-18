@@ -12,6 +12,7 @@ import {
   saveRpsToDb,
 } from '../db/sqlite';
 import { buildEvaluasiKetercapaianXlsxBuffer } from '../utils/evaluasiXlsxServer';
+import { normalizeAppBasePath } from './env';
 import type { RpsDocument } from '../types/rps';
 
 export interface CreateRpsAppOptions {
@@ -21,6 +22,24 @@ export interface CreateRpsAppOptions {
   samplePdfPath?: string;
   /** Jika true, pasang static file serving dari distDir + SPA fallback */
   serveStatic?: boolean;
+  /** Subpath aplikasi (mis. '/rpsku' atau '/' untuk root) */
+  basePath?: string;
+}
+
+function detectBasePathFromDist(distDir?: string): string {
+  if (!distDir) return '';
+  const indexPath = path.join(distDir, 'index.html');
+  if (!fs.existsSync(indexPath)) return '';
+  try {
+    const html = fs.readFileSync(indexPath, 'utf-8');
+    const match = /src="(\/[^"]+)\/assets\//i.exec(html);
+    if (match?.[1]) {
+      return normalizeAppBasePath(match[1]).expressMountPath;
+    }
+  } catch {
+    // Abaikan jika gagal membaca index.html
+  }
+  return '';
 }
 
 export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
@@ -30,7 +49,9 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
   const app = express();
   app.use(express.json({ limit: '5mb' }));
 
-  app.get('/api/health', (_req, res) => {
+  const router = express.Router();
+
+  router.get('/api/health', (_req, res) => {
     try {
       const stats = getDbStats();
       return res.json({ status: 'ok', count: stats.rpsCount, database: stats });
@@ -40,7 +61,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.get('/api/db/info', (_req, res) => {
+  router.get('/api/db/info', (_req, res) => {
     try {
       return res.json(getDbStats());
     } catch (err) {
@@ -49,7 +70,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.get('/api/db/backup', (_req, res) => {
+  router.get('/api/db/backup', (_req, res) => {
     const tmpFile = path.join(os.tmpdir(), `rpsku-backup-${Date.now()}.sqlite`);
     try {
       createBackupSnapshot(tmpFile);
@@ -76,7 +97,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.get('/api/rps', (_req, res) => {
+  router.get('/api/rps', (_req, res) => {
     try {
       return res.json(listRpsFromDb());
     } catch (err) {
@@ -85,7 +106,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.get('/api/rps/:id', (req, res) => {
+  router.get('/api/rps/:id', (req, res) => {
     try {
       const item = getRpsByIdFromDb(req.params.id);
       if (!item) {
@@ -98,7 +119,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.post('/api/rps', (req, res) => {
+  router.post('/api/rps', (req, res) => {
     const body = req.body as RpsDocument | undefined;
     if (!body || !body.identitas?.namaMataKuliah) {
       return res.status(400).json({ error: 'Data RPS tidak lengkap: nama mata kuliah wajib diisi' });
@@ -118,7 +139,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.put('/api/rps/:id', (req, res) => {
+  router.put('/api/rps/:id', (req, res) => {
     const body = req.body as RpsDocument | undefined;
     if (!body || !body.identitas) {
       return res.status(400).json({ error: 'Payload RPS tidak valid' });
@@ -137,7 +158,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.delete('/api/rps/:id', (req, res) => {
+  router.delete('/api/rps/:id', (req, res) => {
     try {
       const existed = deleteRpsFromDb(req.params.id);
       if (!existed) {
@@ -150,7 +171,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.post('/api/rps/evaluasi-xlsx', async (req, res) => {
+  router.post('/api/rps/evaluasi-xlsx', async (req, res) => {
     const body = req.body as RpsDocument | undefined;
     if (!body || !body.identitas) {
       return res.status(400).json({ error: 'Payload RPS tidak valid' });
@@ -175,7 +196,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.get('/api/rps/:id/evaluasi-xlsx', async (req, res) => {
+  router.get('/api/rps/:id/evaluasi-xlsx', async (req, res) => {
     try {
       const doc = getRpsByIdFromDb(req.params.id);
       if (!doc) {
@@ -200,7 +221,7 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     }
   });
 
-  app.get('/api/sample-pdf', (_req, res) => {
+  router.get('/api/sample-pdf', (_req, res) => {
     const pdfPath =
       options.samplePdfPath || path.resolve(process.cwd(), 'rps-sample.pdf');
     if (!fs.existsSync(pdfPath)) {
@@ -211,13 +232,28 @@ export function createRpsApp(options: CreateRpsAppOptions = {}): Express {
     return fs.createReadStream(pdfPath).pipe(res);
   });
 
+  router.use('/api', (_req, res) => {
+    return res.status(404).json({ error: 'Endpoint API tidak ditemukan' });
+  });
+
   if (options.serveStatic && options.distDir) {
     const distDir = options.distDir;
-    app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    router.use(express.static(distDir));
+    router.get('*', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }
+
+  const envMountPath = normalizeAppBasePath(
+    options.basePath ?? (process.env.APP_BASE_PATH || process.env.VITE_BASE_PATH),
+  ).expressMountPath;
+  const detectedDistMountPath = options.serveStatic ? detectBasePathFromDist(options.distDir) : '';
+  const mountPath = envMountPath || detectedDistMountPath;
+
+  if (mountPath) {
+    app.use(mountPath, router);
+  }
+  app.use('/', router);
 
   return app;
 }

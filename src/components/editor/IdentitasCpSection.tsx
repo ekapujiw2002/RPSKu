@@ -11,6 +11,7 @@ import {
   SksSplitInput,
   StringNumberSelect,
 } from './FieldControls';
+import { useConfirm } from '../ConfirmDialogProvider';
 
 interface IdentitasCpSectionProps {
   doc: RpsDocument;
@@ -32,6 +33,8 @@ const JENIS_MK_OPTIONS = [
 ];
 
 export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
+  const confirm = useConfirm();
+
   const updateInstitusi = (field: keyof RpsDocument['institusi'], value: string) => {
     onChange({ ...doc, institusi: { ...doc.institusi, [field]: value } });
   };
@@ -51,39 +54,124 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
     onChange({ ...doc, identitas: { ...doc.identitas, [field]: value } });
   };
 
-  const addCpl = () => {
+  const addCpl = async () => {
+    const kode = `CPL-${doc.cplList.length + 1}`;
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Item CPL-PRODI?',
+      message: `Tambahkan baris Capaian Pembelajaran Lulusan baru (${kode})?`,
+      confirmLabel: 'Ya, Tambah CPL',
+    });
+    if (!ok) return;
     onChange({
       ...doc,
       cplList: [
         ...doc.cplList,
-        { id: `cpl-${Date.now()}`, kode: `CPL-${doc.cplList.length + 1}`, kategori: '', deskripsi: '' },
+        { id: `cpl-${Date.now()}`, kode, kategori: '', deskripsi: '' },
       ],
     });
   };
 
-  const addCpmk = () => {
+  const deleteCpl = async (id: string, kode: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Item CPL-PRODI?',
+      message: `Hapus item "${kode || 'CPL'}" dari daftar CPL-PRODI mata kuliah ini?`,
+      confirmLabel: 'Ya, Hapus CPL',
+    });
+    if (!ok) return;
+    onChange({ ...doc, cplList: doc.cplList.filter((x) => x.id !== id) });
+  };
+
+  const addCpmk = async () => {
+    const kode = `CPMK-${doc.cpmkList.length + 1}`;
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Item CPMK?',
+      message: `Tambahkan baris Capaian Pembelajaran Mata Kuliah baru (${kode})?`,
+      confirmLabel: 'Ya, Tambah CPMK',
+    });
+    if (!ok) return;
     onChange({
       ...doc,
       cpmkList: [
         ...doc.cpmkList,
-        { id: `cpmk-${Date.now()}`, kode: `CPMK-${doc.cpmkList.length + 1}`, deskripsi: '' },
+        { id: `cpmk-${Date.now()}`, kode, deskripsi: '' },
       ],
     });
   };
 
-  const addSubCpmk = () => {
+  const deleteCpmk = async (id: string, kode: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Item CPMK?',
+      message: `Hapus item "${kode || 'CPMK'}" dari daftar CPMK?`,
+      confirmLabel: 'Ya, Hapus CPMK',
+    });
+    if (!ok) return;
+    onChange({ ...doc, cpmkList: doc.cpmkList.filter((x) => x.id !== id) });
+  };
+
+  const addSubCpmk = async () => {
+    const kode = `Sub-CPMK-${doc.subCpmkList.length + 1}`;
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Baris Sub-CPMK?',
+      message: `Tambahkan baris pemetaan baru (${kode})?`,
+      confirmLabel: 'Ya, Tambah Sub-CPMK',
+    });
+    if (!ok) return;
     onChange({
       ...doc,
       subCpmkList: [
         ...doc.subCpmkList,
         {
           id: `sub-${Date.now()}`,
-          kode: `Sub-CPMK-${doc.subCpmkList.length + 1}`,
+          kode,
           cpmkKode: doc.cpmkList[0]?.kode || '',
           cplKode: doc.cplList[0]?.kode || '',
           deskripsi: '',
         },
       ],
+    });
+  };
+
+  const deleteSubCpmk = async (id: string, kode: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Baris Sub-CPMK?',
+      message: `Hapus "${kode || 'Sub-CPMK'}" dari tabel pemetaan CPMK → Sub-CPMK → CPL?`,
+      confirmLabel: 'Ya, Hapus Sub-CPMK',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      subCpmkList: doc.subCpmkList.filter((x) => x.id !== id),
+    });
+  };
+
+  const addBahanKajian = async () => {
+    const ok = await confirm({
+      operation: 'create',
+      title: 'Tambah Poin Bahan Kajian?',
+      message: `Tambahkan poin bahan kajian ke-${doc.bahanKajian.length + 1}?`,
+      confirmLabel: 'Ya, Tambah Poin',
+    });
+    if (!ok) return;
+    onChange({ ...doc, bahanKajian: [...doc.bahanKajian, ''] });
+  };
+
+  const deleteBahanKajian = async (index: number, label: string) => {
+    const ok = await confirm({
+      operation: 'delete',
+      title: 'Hapus Poin Bahan Kajian?',
+      message: `Hapus bahan kajian nomor ${index + 1}${label.trim() ? ` ("${label.trim()}")` : ''}?`,
+      confirmLabel: 'Ya, Hapus',
+    });
+    if (!ok) return;
+    onChange({
+      ...doc,
+      bahanKajian: doc.bahanKajian.filter((_, idx) => idx !== index),
     });
   };
 
@@ -349,7 +437,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           </div>
           <button
             type="button"
-            onClick={addCpl}
+            onClick={() => void addCpl()}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -406,9 +494,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
                 <button
                   type="button"
                   aria-label="Hapus CPL"
-                  onClick={() =>
-                    onChange({ ...doc, cplList: doc.cplList.filter((x) => x.id !== item.id) })
-                  }
+                  onClick={() => void deleteCpl(item.id, item.kode)}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -429,7 +515,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           </div>
           <button
             type="button"
-            onClick={addCpmk}
+            onClick={() => void addCpmk()}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -473,9 +559,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
                 <button
                   type="button"
                   aria-label="Hapus CPMK"
-                  onClick={() =>
-                    onChange({ ...doc, cpmkList: doc.cpmkList.filter((x) => x.id !== item.id) })
-                  }
+                  onClick={() => void deleteCpmk(item.id, item.kode)}
                   className="inline-flex h-9 w-9 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />
@@ -499,7 +583,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
           </div>
           <button
             type="button"
-            onClick={addSubCpmk}
+            onClick={() => void addSubCpmk()}
             className="inline-flex items-center gap-1.5 rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50 whitespace-nowrap shrink-0"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -577,12 +661,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
                     <button
                       type="button"
                       aria-label="Hapus Sub-CPMK"
-                      onClick={() =>
-                        onChange({
-                          ...doc,
-                          subCpmkList: doc.subCpmkList.filter((x) => x.id !== sub.id),
-                        })
-                      }
+                      onClick={() => void deleteSubCpmk(sub.id, sub.kode)}
                       className="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                     >
                       <Trash2 className="h-4 w-4" />
@@ -602,7 +681,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
             <h2 className="font-display text-base font-semibold text-slate-900">Bahan Kajian</h2>
             <button
               type="button"
-              onClick={() => onChange({ ...doc, bahanKajian: [...doc.bahanKajian, ''] })}
+              onClick={() => void addBahanKajian()}
               className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
             >
               <Plus className="h-3.5 w-3.5" />
@@ -626,12 +705,7 @@ export function IdentitasCpSection({ doc, onChange }: IdentitasCpSectionProps) {
                 <button
                   type="button"
                   aria-label="Hapus bahan kajian"
-                  onClick={() =>
-                    onChange({
-                      ...doc,
-                      bahanKajian: doc.bahanKajian.filter((_, idx) => idx !== i),
-                    })
-                  }
+                  onClick={() => void deleteBahanKajian(i, bk)}
                   className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-slate-400 hover:bg-red-50 hover:text-red-700"
                 >
                   <Trash2 className="h-4 w-4" />
